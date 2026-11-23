@@ -247,6 +247,11 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 .volume-rule-form textarea { width:100%; resize:vertical; padding:10px 12px; border:1px solid #3b4e68; border-radius:8px; background:#0e1827; color:#e3eaf4; font:inherit; line-height:1.65; }
 #volumeRuleMessage:empty, #volumeSelectorSummary:empty { display:none; }
 #volumeSelectorRows .dash-table :is(th,td):last-child { text-align:right; }
+
+.index-shortcuts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px}
+.index-shortcuts .dash-button{padding:4px 9px;font-size:12px}
+.index-shortcuts button[aria-pressed=true]{border-color:#4b8a91;background:#18343d;color:#a9eee1}
+.volume-chart-embed .index-shortcuts{display:none}
 </style>
 </head>
 <body>
@@ -541,7 +546,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <div class="quote"><span id="lastPrice" class="price">—</span><span id="priceChange" class="change mono"></span><span id="lastDate" class="meta"></span><span id="stockFreshness" class="meta"></span></div>
     </section>
     <form id="search" class="search" autocomplete="off">
-      <label for="query" class="sr-only">搜索 A 股</label><input id="query" maxlength="32" placeholder="股票代码、简称或拼音首字母" aria-controls="results"><button type="submit">搜索</button><button type="button" class="stock-link-button" data-stock-link="tdx" title="读取通达信当前股票" aria-label="读取通达信当前股票">通</button><button type="button" class="stock-link-button" data-stock-link="ths" title="读取同花顺当前股票" aria-label="读取同花顺当前股票">同</button>
+      <label for="query" class="sr-only">搜索股票或指数</label><input id="query" maxlength="32" placeholder="股票 / 指数代码、名称或拼音" aria-controls="results"><button type="submit">搜索</button><button type="button" class="stock-link-button" data-stock-link="tdx" title="读取通达信当前股票" aria-label="读取通达信当前股票">通</button><button type="button" class="stock-link-button" data-stock-link="ths" title="读取同花顺当前股票" aria-label="读取同花顺当前股票">同</button>
       <div id="results" class="results" aria-label="股票搜索结果" aria-live="polite" hidden></div>
     </form>
   </div>
@@ -1050,7 +1055,7 @@ function suggest(query, version) {
     document.head.append(script);
   });
 }
-async function findStocks(query, direct, version, exactCodeOnly = false) {
+async function findStocksOriginal(query, direct, version, exactCodeOnly = false) {
   const review = Object.entries(WAVE_ANNOTATIONS).find(([symbol, item]) =>
     query === symbol.slice(2) || query === item.name);
   if (direct && review) {
@@ -1170,7 +1175,7 @@ async function loadStock(symbol, automatic = false, mode = state.chartMode) {
   state.request?.abort();
   const request = new AbortController();
   state.request = request;
-  const adjustment = mode === 'wave' ? '1' : $('adjust').value;
+  const adjustment = indexInstrument(symbol) ? '0' : mode === 'wave' ? '1' : $('adjust').value;
   if (!automatic) setStatus('正在加载 ' + symbol.slice(2) + ' 的日线…');
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(11000)]);
   let data, bars;
@@ -1214,6 +1219,7 @@ async function loadStock(symbol, automatic = false, mode = state.chartMode) {
   state.loadedSymbol = symbol;
   state.loadedAt = Date.now();
   $('stockFreshness').textContent = data.source + '日线 · 自动刷新 · 检查于 ' + stockClock(state.loadedAt).slice(11, 19);
+  $('adjust').value = adjustment;
   state.loadedAdjustment = adjustment;
   $('adjust').value = adjustment;
   if (!automatic && mode === 'wave') {
@@ -1347,7 +1353,7 @@ function renderNotes() {
   const levelValues = [state.trends[3], ...state.levels];
   $('levels').innerHTML = [TREND_TYPES[3], ...LEVEL_TYPES].map((type, i) => {
     const level = levelValues[i];
-    const value = level ? price(level.b) + ' 元' : type.key === 'floor' && state.trends[3] ? '见关键支撑线' : '未确认';
+    const value = level ? price(level.b) + (indexInstrument(state.loadedSymbol) ? ' 点' : ' 元') : type.key === 'floor' && state.trends[3] ? '见关键支撑线' : '未确认';
     return '<li style="--line:' + type.color + '"><span class="level-name"><i class="swatch"></i>' + type.name +
       '</span><span class="' + (level ? 'value' : 'missing') + '">' + value + '</span></li>';
   }).join('');
@@ -1620,7 +1626,7 @@ function draw() {
   if (right - futureLeft > 35) ctx.fillText('延伸区', right - 4, 16);
   ctx.font = axisFont;
   ctx.fillStyle = '#9dacbf';
-  ctx.fillText('CNY', w - 10, 16);
+  ctx.fillText(indexInstrument(state.loadedSymbol) ? '点' : 'CNY', w - 10, 16);
   ctx.textAlign = 'left';
   for (let value = Math.ceil(min / tick) * tick; value <= max; value += tick) {
     const yp = Math.round(y(value)) + 0.5;
@@ -2258,6 +2264,7 @@ async function readStockVolume(symbol, bars, signal) {
   if (latest.date < now.slice(0, 10) || clock >= STOCK_CLOSE_CHECK) {
     return { kind: 'daily', ratio: latest.vol / baseline };
   }
+  if (indexInstrument(symbol)) return { kind: 'index-intraday', ratio: null };
   if (clock < '09:45') return { kind: 'early', ratio: null };
   const url = new URL('https://push2.eastmoney.com/api/qt/stock/get');
   url.search = new URLSearchParams({ secid: symbol, fields: 'f47,f50,f86', fltt: 2, invt: 2 });
@@ -2384,6 +2391,7 @@ function judgeStockPattern(bars, volumeInfo, anchors, trends, decimals) {
 
 function describeStockVolume(info) {
   if (!info) return '量能待刷新';
+  if (info.kind === 'index-intraday') return '指数盘中累计量 · 待收盘核对均量';
   if (info.kind === 'early') return '开盘前或早盘前 15 分钟，量能待确认';
   if (!Number.isFinite(info.ratio)) return '量能数据暂不可用';
   const label = info.ratio >= VOLUME_RULE.high ? '放量' : info.ratio <= VOLUME_RULE.low ? '缩量' : '常量';
@@ -2657,8 +2665,8 @@ async function publicTencentHistory(symbol, limit, adjustment, signal) {
 
 async function publicStockHistory(symbol, adjustment, limit, signal) {
   const [market, code] = symbol.split('.');
-  if (adjustment === '1') {
-    const { rows, name, decimal } = await publicTencentHistory(symbol, limit, true, signal);
+  if (indexInstrument(symbol) || adjustment === '1') {
+    const { rows, name, decimal } = await publicTencentHistory(symbol, limit, !indexInstrument(symbol), signal);
     return { code, market: Number(market), name: name || code, decimal, source: '腾讯行情',
       klines: rows.map(row => row.slice(0, 6).join(',')) };
   }
@@ -2674,6 +2682,103 @@ async function publicStockHistory(symbol, adjustment, limit, signal) {
   return { code, market: Number(market), name: name || code, decimal, source: '腾讯行情',
     klines: rows.map(row => row.slice(0, 6).join(',')) };
 }
+
+const INDEX_INSTRUMENTS = [
+  { QuoteID: '1.000001', Code: '000001', Name: '上证指数', PinYin: 'SZZS', aliases: ['上证', '沪指', '上证综指', 'sh000001'] },
+  { QuoteID: '0.399001', Code: '399001', Name: '深证成指', PinYin: 'SZCZ', aliases: ['深成指', '深证', 'sz399001'] },
+  { QuoteID: '0.399006', Code: '399006', Name: '创业板指', PinYin: 'CYBZ', aliases: ['创业板', '创业板指数', 'sz399006'] },
+  { QuoteID: '1.000300', Code: '000300', Name: '沪深300', PinYin: 'HS300', aliases: ['沪深300指数', 'sh000300'] },
+  { QuoteID: '1.000016', Code: '000016', Name: '上证50', PinYin: 'SZ50', aliases: ['上证50指数', 'sh000016'] },
+  { QuoteID: '1.000905', Code: '000905', Name: '中证500', PinYin: 'ZZ500', aliases: ['中证500指数', 'sh000905'] },
+  { QuoteID: '1.000852', Code: '000852', Name: '中证1000', PinYin: 'ZZ1000', aliases: ['中证1000指数', 'sh000852'] },
+  { QuoteID: '1.000688', Code: '000688', Name: '科创50', PinYin: 'KC50', aliases: ['科创50指数', 'sh000688'] }
+];
+
+function indexInstrument(symbol) {
+  return INDEX_INSTRUMENTS.find(item => item.QuoteID === symbol);
+}
+
+async function findStocks(query, direct, version, exactCodeOnly = false) {
+  const normalized = query.trim().toUpperCase();
+  const indices = exactCodeOnly ? [] : INDEX_INSTRUMENTS.filter(item =>
+    [item.Code, item.Name, item.PinYin, item.QuoteID, ...item.aliases].some(value => value.toUpperCase().includes(normalized)) ||
+    normalized === '指数');
+  if (!indices.length) return findStocksOriginal(query, direct, version, exactCodeOnly);
+  const exact = indices.find(item => [item.Name, item.QuoteID, ...item.aliases].some(value => value.toUpperCase() === normalized));
+  if (direct && exact) {
+    selectStock(exact.QuoteID);
+    return true;
+  }
+  let matches = indices.map(item => ({ ...item, SecurityTypeName: '指数' }));
+  let errorMessage = '';
+  $('results').replaceChildren();
+  $('results').hidden = false;
+  if (/^\d{6}$/.test(normalized)) {
+    $('results').textContent = '正在核对同代码的股票与指数…';
+    try {
+      const payload = await suggest(query, version);
+      if (version !== searchVersion) return;
+      const table = payload.QuotationCodeTable;
+      if (!table || (table.Status !== 0 && table.TotalCount !== 0)) throw new Error('搜索接口返回异常');
+      matches = matches.concat((table.Data || []).filter(row =>
+        ['沪A', '深A', '京A'].includes(row.SecurityTypeName) && /^[01]\.\d{6}$/.test(row.QuoteID)));
+    } catch (error) {
+      if (version !== searchVersion) return;
+      console.warn('同代码股票查询失败', error);
+      errorMessage = error.message + '，当前仅显示已知指数。';
+    }
+  }
+  if (version !== searchVersion) return;
+  const unique = [...new Map(matches.map(item => [item.QuoteID, item])).values()];
+  if (direct && unique.length === 1 && !errorMessage) {
+    selectStock(unique[0].QuoteID);
+    return true;
+  }
+  $('results').replaceChildren();
+  for (const row of unique) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = document.createElement('span');
+    title.textContent = row.Name;
+    const meta = document.createElement('span');
+    meta.className = 'meta mono';
+    meta.textContent = row.Code + ' · ' + row.SecurityTypeName;
+    button.append(title, meta);
+    button.addEventListener('click', () => selectStock(row.QuoteID));
+    $('results').append(button);
+  }
+  if (errorMessage) {
+    const message = document.createElement('p');
+    message.textContent = errorMessage;
+    $('results').append(message);
+  }
+}
+
+const indexShortcuts = document.createElement('nav');
+indexShortcuts.className = 'index-shortcuts';
+indexShortcuts.setAttribute('aria-label', '常用指数');
+for (const item of INDEX_INSTRUMENTS) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'dash-button';
+  button.textContent = item.Name;
+  button.addEventListener('click', () => selectStock(item.QuoteID));
+  indexShortcuts.append(button);
+}
+$('stockWorkspace').querySelector('.market-head').after(indexShortcuts);
+document.addEventListener('market-stock-loaded', () => {
+  const index = indexInstrument(state.loadedSymbol);
+  $('adjust').disabled = Boolean(index);
+  $('adjust').title = index ? '指数按原始点位显示' : '';
+  if (index) {
+    $('stockName').textContent = index.Name;
+    $('fullscreenStock').textContent = index.Name + ' · ';
+    $('stockCode').textContent = index.Code + ' · 指数 · 点';
+  }
+  for (const [i, button] of Array.from(indexShortcuts.children).entries()) {
+    button.setAttribute('aria-pressed', INDEX_INSTRUMENTS[i].QuoteID === state.loadedSymbol);
+  }
+});
 
 </script>
 <aside id="trendToast" class="trend-toast" hidden>
