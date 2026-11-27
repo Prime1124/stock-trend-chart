@@ -64,10 +64,17 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     const expanded = new Set([...target.querySelectorAll('details[open]')].map(d => d.closest('td').dataset.key));
     const tr = (title, css, cell) => '<tr class="' + css + '"><th scope="row">' + title +
       '</th>' + items.map(item => '<td data-key="' + esc(item.board.id + '/' + title) + '">' + cell(item) + '</td>').join('') + '</tr>';
-    const heading = item => '<th scope="col"><strong>' + esc(item.board.name) + '</strong>' +
-      (Number.isFinite(item.change) ? '<span class="' + tone(item.change) + '">' + pct(item.change) + '</span>' : '') +
-      '<small>' + (item.error ? esc(item.error) : (item.board.level ? '申万' + (item.board.level === 1 ? '一级' : '二级') + ' · ' : '') + '有效成分股 ' + item.count + ' 只' +
-        (item.date ? ' · ' + esc(item.date.slice(5)) : '') + (item.time ? ' ' + esc(item.time) : '')) + '</small></th>';
+    const heading = item => {
+      const board = item.board;
+      const title = kind === 'theme' ? '第 ' + board.position + ' 名 · ' + board.name : board.name;
+      const change = kind === 'theme' ? board.change : item.change;
+      const gain = '<span class="' + tone(change) + '">' + pct(change) + '</span>';
+      const metrics = kind === 'theme' ? '<small>涨停 ' + (board.upCount ?? '—') + ' 家 · 板块涨幅 ' + gain + '</small>' : gain;
+      return '<th scope="col"><strong>' + esc(title) + '</strong>' + metrics + '<small>' +
+        (item.error ? esc(item.error) : (board.level ? '申万' + (board.level === 1 ? '一级' : '二级') + ' · ' : '') +
+        '有效成分股 ' + item.count + ' 只' + (item.date ? ' · ' + esc(item.date.slice(5)) : '') +
+        (item.time ? ' ' + esc(item.time) : '')) + '</small></th>';
+    };
     target.innerHTML = '<table class="leaders-table" style="min-width:' + (76 + items.length * 205) + 'px"><thead><tr><th scope="col">板块</th>' +
       items.map(heading).join('') + '</tr></thead><tbody>' +
       (kind === 'theme' ? tr('催化', '', i => esc(i.board.description || '—')) : '') +
@@ -96,11 +103,15 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     el('Refresh').disabled = true;
     el('Status').textContent = '正在更新' + (kind === 'theme' ? '今日题材' : '板块行情') + '…';
     if (!keepDisplay) message('正在读取行情…');
+    const fetchList = reloadList || !catalog.length;
     try {
-      if (reloadList || !catalog.length) {
+      if (fetchList) {
         const rows = await feed.list(kind, signal);
         if (signal.aborted) return;
-        catalog = rows;
+        catalog = kind === 'theme' ? rows.slice().sort((a, b) =>
+          (b.upCount ?? -1) - (a.upCount ?? -1) ||
+          (b.change ?? -Infinity) - (a.change ?? -Infinity) || a.id - b.id
+        ).map((board, index) => ({ ...board, position: index + 1 })) : rows;
       }
       const term = el('Search').value.trim().toLowerCase();
       const matches = catalog.filter(b => b.name.toLowerCase().includes(term) || String(b.id).toLowerCase().includes(term));
@@ -115,6 +126,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
         return;
       }
       const warnings = new Set(), poolDates = new Map();
+      if (kind === 'theme' && catalog.some(board => board.error)) warnings.add('部分题材涨幅缺失');
       function poolsFor(date) {
         if (!poolDates.has(date)) poolDates.set(date, Promise.allSettled([topicPool('up', date), topicPool('failed', date)]).then(results => {
           const pools = {};
@@ -129,12 +141,13 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
       const visible = matches.slice(page * size, (page + 1) * size);
       const items = await Promise.all(visible.map(async board => {
         try {
+          if (board.error) throw new Error(board.error);
           const members = await feed.members(board.id, signal);
           if (signal.aborted) return;
           const date = kind === 'theme' ? board.date : members.reduce((last, row) => row.date > last ? row.date : last, '');
           const pools = kind === 'theme' ? themePools(board, members, date) : date ? await poolsFor(date) : {};
-          if (!pools.up) warnings.add('涨停池未取得');
-          if (!pools.failed) warnings.add('炸板池未取得');
+          if (!pools.up && kind !== 'theme') warnings.add('涨停池未取得');
+          if (!pools.failed && kind !== 'theme') warnings.add('炸板池未取得');
           return rank(board, members, date, pools);
         } catch (error) {
           if (!signal.aborted) warnings.add('部分板块读取失败');
@@ -146,7 +159,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
       const dates = [...new Set(items.map(i => i.date).filter(Boolean))].sort();
       const today = stockClock().slice(0, 10);
       const timing = dates.length && dates.at(-1) < today ? '最近交易快照' : '行情';
-      el('Status').textContent = [kind === 'theme' ? '选股宝' : '新浪板块 · 腾讯个股 · 东方财富股池', dates.length ? timing + ' ' + dates.join(' / ') : '',
+      el('Status').textContent = [kind === 'theme' ? '选股宝 · ' + (catalog[0].upCount == null ? '涨停池未取得，暂按板块涨幅排序' : '按涨停家数排序，同家数按板块涨幅排序') : '新浪板块 · 腾讯个股 · 东方财富股池', dates.length ? timing + ' ' + dates.join(' / ') : '',
         stockMarketOpen() ? '盘中每 15 秒刷新' : '休市时暂停轮询', ...warnings].filter(Boolean).join(' · ');
     } catch (error) {
       if (signal.aborted) return;
@@ -157,7 +170,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
       el('Status').textContent = '可点击「刷新行情」重试';
     } finally {
       if (!signal.aborted) {
-        lastRead = Date.now();
+        if (fetchList) lastRead = Date.now();
         request = null;
         el('Refresh').disabled = false;
       }
