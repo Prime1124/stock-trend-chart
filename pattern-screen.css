@@ -1,0 +1,28 @@
+#marketPatterns .dash-actions label {font-size:13px;color:var(--dash-sub);display:flex;gap:4px;align-items:center}
+#patternAuto {accent-color:var(--dash-accent)}
+#patternTime {font-variant-numeric:tabular-nums;font-size:13px}
+#patternIssue:not(:empty) {margin:10px 0;color:var(--support);font-size:13px}
+#patternTabs {display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 22px}
+#patternTabs button {padding:9px 14px;font-size:14px}
+#patternTabs b {font-variant-numeric:tabular-nums;margin-left:6px;color:var(--dash-accent)}
+#patternQuery {font:inherit;font-size:13px;background:var(--bg);border:1px solid #3b4e68;border-radius:7px;width:154px;color:var(--text);padding:6px 9px}
+#patternCoverage {margin:5px 0}
+#patternResults :is(th,td) {padding:12px 10px;font-size:13px}
+#patternResults :is(th,td):nth-child(3) {text-align:left;white-space:normal}
+#patternResults td:nth-child(3) {color:var(--dash-sub)}
+#patternResults td strong {color:var(--dash-accent);font-weight:500;margin-right:6px}
+#patternResults .table-stock {font-size:14px;white-space:nowrap}
+#patternResults small {font-size:12px;margin:3px 0 0 4px}
+#marketPatterns .dash-method {font-size:13px;margin-top:18px}
+#marketPatterns summary {cursor:pointer;color:var(--accent)}
+@media(max-width:800px){
+  #patternTabs button {font-size:13px;padding:7px 9px;flex:auto}
+  #patternResults :is(table,tbody) {display:block}
+  #patternResults thead {display:none}
+  #patternResults tr {display:grid;grid-template-columns:1fr 1fr;align-items:center;border-top:1px solid var(--dash-edge);padding:10px 0;gap:6px}
+  #patternResults td {border:0;padding:0}
+  #patternResults td:nth-child(3) {grid-column:1/-1}
+  #patternResults td:nth-child(4) {text-align:left;white-space:normal}
+  #patternResults td:nth-child(4)::before {content:"参考价 ";color:var(--dash-sub)}
+  #patternResults td:nth-child(5) {color:var(--dash-sub)}
+}
