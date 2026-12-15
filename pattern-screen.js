@@ -1,18 +1,14 @@
 'use strict';
 
-function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencentHistory,
-  publicSinaHistory, stockClock, stockMarketOpen, esc, pct, tone, stockButton }) {
-  const el = key => document.getElementById('pattern' + key);
-  const labels = patternRules.labels;
+function createPatternData({ readSinaFunds, publicTencentQuotes, publicTencentHistory,
+  publicSinaHistory, stockClock, stockMarketOpen }, progress, depth = 90) {
+  let directory;
+  const histories = new Map();
   const quoteBar = q => ({
     d: stockClock(q.at).slice(0, 10), o: q.open, c: q.price, h: q.high, l: q.low, v: q.volume
   });
-  const fmt = n => n.toFixed(2);
   const time = q => stockClock(q.at).slice(11, 19);
   const ticker = code => (code[0] === '6' ? '1.' : '0.') + code;
-  const histories = new Map(), pools = new Map();
-  let directory, session, active = false, controller, snapshot, selected = -1, lastStart = 0;
-  let stale = false;
   const chunks = (items, size) => Array.from({length: Math.ceil(items.length / size)},
     (_,i) => items.slice(i * size, (i + 1) * size));
 
@@ -26,7 +22,7 @@ function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencent
         await process(items[i], i);
         signal.throwIfAborted();
         finished++;
-        if (label) el('Progress').textContent = label + ' ' + finished + ' / ' + items.length;
+        if (label) progress(label + ' ' + finished + ' / ' + items.length);
       }
     }
     await Promise.all(Array.from({length: Math.min(concurrency, items.length)}, worker));
@@ -50,23 +46,6 @@ function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencent
     if (symbols.size !== total) throw new Error('股票目录不完整 ' + symbols.size + '/' + total);
     directory = { date, symbols: [...symbols].sort() };
     return directory.symbols;
-  }
-
-  async function readPool(d, signal) {
-    if (pools.has(d)) return pools.get(d);
-    const url = new URL('https://push2ex.eastmoney.com/getTopicZTPool');
-    url.search = new URLSearchParams({ut:'7eea3edcaed734bea9cbfc24409ed989', dpt:'wz.ztzt',
-      Pageindex: 0, pagesize: 2000, sort:'fbt:asc', date:d.replaceAll('-', '')});
-    const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8500)])});
-    if (!response.ok) throw new Error('涨停池请求失败');
-    const {data} = await response.json();
-    // qdate can report the server's current day even when the pool is historical.
-    if (!data?.pool?.length || data.pool.length !== data.tc) throw new Error('涨停池不完整');
-    const codes = new Set(data.pool.filter(r => /^\d{6}$/.test(r.c)).map(r => ticker(r.c)));
-    if (codes.size !== data.tc) throw new Error('涨停池代码异常');
-    signal.throwIfAborted();
-    pools.set(d, codes);
-    return codes;
   }
 
   async function calendar(signal) {
@@ -96,7 +75,7 @@ function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencent
         for (const q of rows) map.set(q.symbol, q);
       } catch (e) { signal.throwIfAborted(); }
     }
-    await parallel(chunks(symbols, 180), 6, signal, load, '全市场快照');
+    await parallel(chunks(symbols, 180), 6, signal, load, '读取行情快照');
     const missing = symbols.filter(s => !map.has(s));
     if (missing.length) await parallel(chunks(missing, 100), 3, signal, load, '重试缺失报价');
     const usable = [], counts = {missing: symbols.length - map.size, late:0, excluded:0};
@@ -127,11 +106,11 @@ function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencent
     let bars, fallback = false;
     try {
       if (/^0\.[489]/.test(symbol)) throw new Error('北交所');
-      const {rows} = await publicTencentHistory(symbol, 90, true, signal);
+      const {rows} = await publicTencentHistory(symbol, depth, true, signal);
       bars = check(convert(rows));
     } catch (e) {
       signal.throwIfAborted();
-      const rows = await publicSinaHistory(symbol, 90, signal);
+      const rows = await publicSinaHistory(symbol, depth, signal);
       bars = check(convert(rows.map(r => [r.day, r.open, r.close, r.high, r.low, r.volume / 100])));
       fallback = true;
     }
@@ -139,6 +118,37 @@ function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencent
     const item = {bars, fallback};
     histories.set(symbol, item);
     return item;
+  }
+
+  return {parallel, histories, universe, quotes, calendar, readHistory, quoteBar, time, ticker};
+}
+
+function createPatternScreen({ readSinaFunds, publicTencentQuotes, publicTencentHistory,
+  publicSinaHistory, stockClock, stockMarketOpen, esc, pct, tone, stockButton }) {
+  const el = key => document.getElementById('pattern' + key);
+  const labels = patternRules.labels;
+  const fmt = n => n.toFixed(2);
+  const {parallel, histories, universe, quotes, calendar, readHistory, quoteBar, time, ticker} =
+    createPatternData({readSinaFunds, publicTencentQuotes, publicTencentHistory, publicSinaHistory, stockClock, stockMarketOpen},
+      message => { el('Progress').textContent = message; });
+  const pools = new Map();
+  let session, active = false, controller, snapshot, selected = -1, lastStart = 0;
+  let stale = false;
+  async function readPool(d, signal) {
+    if (pools.has(d)) return pools.get(d);
+    const url = new URL('https://push2ex.eastmoney.com/getTopicZTPool');
+    url.search = new URLSearchParams({ut:'7eea3edcaed734bea9cbfc24409ed989', dpt:'wz.ztzt',
+      Pageindex: 0, pagesize: 2000, sort:'fbt:asc', date:d.replaceAll('-', '')});
+    const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8500)])});
+    if (!response.ok) throw new Error('涨停池请求失败');
+    const {data} = await response.json();
+    // qdate can report the server's current day even when the pool is historical.
+    if (!data?.pool?.length || data.pool.length !== data.tc) throw new Error('涨停池不完整');
+    const codes = new Set(data.pool.filter(r => /^\d{6}$/.test(r.c)).map(r => ticker(r.c)));
+    if (codes.size !== data.tc) throw new Error('涨停池代码异常');
+    signal.throwIfAborted();
+    pools.set(d, codes);
+    return codes;
   }
 
   async function screen(symbols, cal, limits, signal) {

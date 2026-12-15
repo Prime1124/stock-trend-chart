@@ -61,5 +61,5 @@ function createSectorQuotes(readSinaFunds) {
     });
   }
 
-  return { list, members };
+  return { list, members, readMembership };
 }

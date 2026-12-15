@@ -1,0 +1,44 @@
+#marketProbe {font-size:13px;font-variant-numeric:tabular-nums}
+#marketProbe label {cursor:pointer;color:#b9cbe0;display:flex;align-items:center;gap:6px}
+#marketProbe input {accent-color:var(--dash-accent)}
+#probeScope {margin-bottom:16px}
+#probeCodes {background:#0c1421;color:inherit;border:1px solid #3b4e68;width:284px;max-width:100%;padding:8px 10px;border-radius:7px}
+#probeScope button {min-height:35px}
+#probeIssue {color:#f1c586}
+#probeMeter {width:100%;height:6px;display:block;accent-color:var(--dash-accent)}
+#probeMeter[hidden] {display:none}
+#probeTabs {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+#probeTabs button {border:1px solid #31415a;background:#131f31;color:#ceddf1;border-radius:9px;text-align:left;padding:13px 16px;font-size:14px}
+#marketProbe [data-stage="-1"] {--stage:#9ac8ff}
+#marketProbe [data-stage="0"] {--stage:#78dfcf}
+#marketProbe [data-stage="1"] {--stage:#f2c778}
+#marketProbe [data-stage="2"] {--stage:#ff969e}
+#probeTabs button[aria-pressed=true],#probeTabs button:hover {border-color:var(--stage);background:#1d2b40}
+#probeTabs b {font-size:25px;color:var(--stage);display:block;margin-top:5px}
+#probeResults {margin:16px 0}
+.probe-hit {padding:15px 0;border-top:1px solid var(--dash-edge);display:grid;align-items:center;grid-template-columns:1fr 3fr 1.35fr;gap:18px;line-height:1.75}
+.probe-hit strong {color:var(--stage)}
+.probe-hit small {color:var(--dash-sub);font-size:12px}
+.probe-hit .table-stock {font-size:16px}
+.probe-path {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}
+.probe-path span {background:#182639;border-radius:6px;padding:6px 10px;color:var(--dash-sub)}
+.probe-path b {display:block;font-size:14px;font-weight:500;color:#e2efff}
+.probe-link {color:var(--dash-accent)}
+#marketProbe .dash-method {font-size:13px;line-height:1.7;border-top:1px solid var(--dash-edge);padding-top:12px}
+#marketProbe summary {cursor:pointer;color:#9ac8ff}
+#marketProbe .dash-method b {color:#dce6f4}
+@media(max-width:870px){
+ .probe-hit {grid-template-columns:1fr 1fr;gap:9px}
+ .probe-hit>div:nth-child(2) {grid-row:2;grid-column:1/-1}
+ .probe-hit>div:last-child {text-align:right}
+ #probeTabs {grid-template-columns:repeat(2,1fr);gap:7px}
+ #probeTabs button {padding:9px 10px;font-size:13px}
+ #probeTabs b {font-size:21px}
+}
+@media(max-width:580px){
+ #probeCodes {width:100%}
+ .probe-path {grid-template-columns:1fr 1fr}
+ #probeScope button {flex:1;padding:5px}
+}
+.probe-chart {margin-top:4px}
+.probe-chart svg {width:100%;display:block;background:#0b1320;border-radius:6px;margin:6px 0}
