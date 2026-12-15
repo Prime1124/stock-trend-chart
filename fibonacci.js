@@ -21,19 +21,47 @@ function fibonacciExtremes(bars) {
   return low.date > high.date ? points.reverse() : points;
 }
 
+// A is a confirmed pivot. B can move while the current upswing or downswing develops.
+function fibonacciSwing(bars, pivots) {
+  const start = Math.max(0, bars.length - 60);
+  const candidates = ['low','high'].flatMap(side =>
+    pivots[side].filter(p => p.i >= start).map(p => ({i:p.i, side})));
+  for (const {i,side} of candidates.sort((a,b) => b.i-a.i)) {
+    const up = side === 'low', other = up ? 'high' : 'low';
+    const a = bars[i], sign = up ? 1 : -1;
+    let j = i;
+    for (let k = i + 1; k < bars.length; k++) {
+      if (sign * (bars[k][side] - a[side]) < 0) { j = i; break; }
+      if (sign * (bars[k][other] - bars[j][other]) >= 0) j = k;
+    }
+    const b = bars[j], range = sign * (b[other] - a[side]);
+    if (j - i >= 4 && range >= Math.max(Math.abs(a[side]) * .05, 2 * a.atr)) {
+      return {kind:'近期波段', points:[
+        {date:a.date,value:a[side],side}, {date:b.date,value:b[other],side:other}
+      ]};
+    }
+  }
+  const points = fibonacciExtremes(bars.slice(start));
+  // A daily bar alone cannot tell us in which order its high and low occurred.
+  return {kind:'近 ' + (bars.length-start) + ' 日高低点',
+    points:points.length && points[0].date !== points[1].date ? points : []};
+}
+
 function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
   const toggle = $('fibToggle'), tools = $('fibTools'), hint = $('fibHint'), levels = $('fibLevels');
-  const snap = $('fibSnap'), clean = $('fibClean');
+  const snap = $('fibSnap'), clean = $('fibClean'), position = $('fibPosition');
   let storageKey, enabled = false, drawing = false, consumed = false;
   let saved = [], first = null, cursor = null, grip = null;
+  let automatic = true, manual = [], swing = {kind:'',points:[]};
   const active = () => enabled && !drawing && saved.length === 2;
   const distinct = pair => pair.length === 2 && price(pair[0].value) !== price(pair[1].value);
   const describe = pt => pt.date + '  ' + price(pt.value);
+  const label = pt => pt.side === 'high' ? '高点' : pt.side === 'low' ? '低点' : '';
 
   function store() {
     try {
-      if (saved.length) localStorage.setItem(storageKey, JSON.stringify({saved, enabled}));
-      else localStorage.removeItem(storageKey);
+      // Persist only deliberate choices. A quote refresh must never overwrite manual anchors.
+      localStorage.setItem(storageKey, JSON.stringify({saved:manual, enabled, automatic}));
     } catch { hint.textContent += ' · 当前浏览器无法保存画线'; }
   }
   function sync() {
@@ -41,44 +69,64 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
     toggle.disabled = !state.bars.length;
     if (key !== storageKey) {
       storageKey = key;
-      enabled = drawing = false;
+      enabled = automatic = true;
+      drawing = consumed = false;
       first = cursor = grip = null;
-      saved = [];
+      manual = [];
       try {
         const data = JSON.parse(localStorage.getItem(key));
         if (Array.isArray(data?.saved) && data.saved.length === 2 && data.saved.every(p =>
           p && Number.isFinite(p.value) && state.allBars.some(b => b.date === p.date)) && distinct(data.saved)) {
-          saved = data.saved;
-          enabled = Boolean(data.enabled);
+          manual = data.saved;
+          automatic = data.automatic === true;
         }
+        if (data?.enabled === false) enabled = false;
       } catch { /* Storage is optional. */ }
     }
-    // Re-resolve snapped anchors by trading date after auto-refresh and corporate actions.
-    const refreshed = saved.map(p => {
+    const refreshed = manual.map(p => {
       const bar = state.allBars.find(b => b.date === p.date);
       return bar && ['high','low'].includes(p.side) ? {...p, value:bar[p.side]} : p;
     });
-    if (distinct(refreshed)) saved = refreshed;
+    if (distinct(refreshed)) manual = refreshed;
+    swing = fibonacciSwing(state.bars, state.pivots);
+    if (!distinct(swing.points)) swing.points = [];
+    if (!grip && !drawing) saved = automatic ? swing.points : manual;
     update();
   }
   function update(message) {
     toggle.setAttribute('aria-pressed', String(enabled));
     tools.hidden = !enabled;
-    levels.hidden = !active();
+    levels.hidden = position.hidden = !active();
     canvas.classList.toggle('fib-drawing', enabled && drawing);
     canvas.classList.toggle('fib-ready', active());
+    canvas.classList.toggle('fib-auto', active() && automatic);
     canvas.classList.remove('fib-grab', 'fib-moving');
-    $('fibReverse').disabled = !active();
+    $('fibFollow').setAttribute('aria-pressed', String(!drawing && automatic));
+    $('fibRecall').hidden = !manual.length || !automatic || drawing;
+    $('fibReverse').disabled = $('fibZoom').disabled = !active();
     $('fibClear').disabled = !saved.length && !first;
-    $('fibReset').textContent = drawing && saved.length ? '取消重画' : '重画';
-    $('fibReset').disabled = !saved.length && !first;
+    $('fibReset').textContent = drawing ? '取消' : '手动画线';
+    $('fibClear').textContent = automatic ? '隐藏' : '清除';
+    snap.parentElement.hidden = automatic && !drawing;
     if (!enabled) return;
-    hint.textContent = message || (first ? 'A  ' + describe(first) + ' · 请选择终点 B' :
-      drawing ? '在日 K 图上点选起点 A 和终点 B，或直接拖动。也可一键选择区间高低点。' :
-      (saved[0].value < saved[1].value ? '上涨回撤' : '下跌反弹') +
-      '　A  ' + describe(saved[0]) + '　B  ' + describe(saved[1]) + ' · 拖动端点可调整');
+    if (message) hint.textContent = message;
+    else if (first) hint.textContent = 'A  ' + describe(first) + ' · 请选择终点 B';
+    else if (drawing) hint.textContent = '在日 K 图上点选起点 A 和终点 B，或直接拖动。';
+    else if (!active()) hint.textContent = '暂时无法判断高低点的先后或价格没有变化，等待新行情。';
+    else {
+      const [a,b] = saved;
+      hint.textContent = (automatic ? swing.kind : '自选波段') + ' · ' +
+        (a.value < b.value ? '上涨回撤' : '下跌反弹') +
+        '　A ' + label(a) + ' ' + describe(a) + '　B ' + label(b) + ' ' + describe(b);
+    }
     if (active()) {
-      levels.replaceChildren(...fibonacciLevels(saved[0].value, saved[1].value).map(level => {
+      const entries = fibonacciLevels(saved[0].value, saved[1].value);
+      const [lo,hi] = entries.filter(l => l.key).sort((a,b) => a.value-b.value);
+      const latest = state.bars.at(-1).close;
+      const relative = latest < Number(price(lo.value)) ? '下方' : latest > Number(price(hi.value)) ? '上方' : '内';
+      position.textContent = '最新价 ' + price(latest) + '，位于 38.2% 至 61.8% 分割区间（' +
+        price(lo.value) + ' – ' + price(hi.value) + '）' + relative + '。';
+      levels.replaceChildren(...entries.map(level => {
         const span = document.createElement('span'), b = document.createElement('b');
         if (level.key) span.className = 'fib-key';
         b.textContent = price(level.value);
@@ -91,6 +139,7 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
     enabled = next;
     drawing = picking;
     first = cursor = grip = null;
+    saved = automatic ? swing.points : manual;
     update();
     store();
     draw();
@@ -102,14 +151,28 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
       draw();
       return;
     }
-    saved = pair;
+    automatic = false;
+    manual = pair;
     reset(true, false);
   }
   function cancel() {
-    if (!enabled || (!drawing && !grip)) return;
-    reset(saved.length > 0, false);
+    if (enabled && (drawing || grip)) reset(true, false);
   }
-  toggle.onclick = () => reset(!enabled, !enabled && !saved.length);
+  toggle.onclick = () => reset(!enabled, false);
+  $('fibFollow').onclick = () => { automatic = true; reset(true, false); };
+  $('fibRecall').onclick = () => { automatic = false; reset(true, false); };
+  $('fibZoom').onclick = () => {
+    const indexes = saved.map(p => state.bars.findIndex(b => b.date === p.date));
+    if (indexes.includes(-1)) return update('端点超出分析区间，请先扩大分析区间。');
+    const start = Math.max(-1, Math.min(...indexes) - 8);
+    const last = automatic ? state.bars.length - 1 : Math.max(...indexes);
+    const end = Math.min(state.chart.fullEnd, last + 12);
+    if ($('fibZoom').textContent === '查看全图') {
+      state.view = null;
+      state.focusStructure = false;
+    } else state.view = {start,end};
+    draw();
+  };
   $('fibAuto').onclick = () => {
     const c = state.chart;
     const pair = fibonacciExtremes(state.bars.slice(c.firstVisible, c.lastVisible + 1));
@@ -117,8 +180,12 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
     else update('可见区间内没有足够的价格变化，请平移或缩小图表。');
   };
   $('fibReverse').onclick = () => finish([...saved].reverse());
-  $('fibReset').onclick = () => reset(true, !(drawing && saved.length));
-  $('fibClear').onclick = () => { saved = []; reset(false, false); };
+  $('fibReset').onclick = () => reset(true, !drawing);
+  $('fibClear').onclick = () => {
+    if (!automatic) manual = [];
+    automatic = true;
+    reset(false, false);
+  };
   clean.onchange = () => { cursor = null; draw(); };
   snap.onchange = () => { cursor = null; draw(); };
 
@@ -132,7 +199,7 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
     return {x:e.clientX - r.left, y:e.clientY - r.top};
   }
   function hit(e) {
-    if (!active()) return -1;
+    if (!active() || automatic) return -1;
     const m = local(e), c = state.chart;
     let nearest = e.pointerType === 'touch' ? 22 : 11, index = -1;
     saved.forEach((p,i) => {
@@ -238,6 +305,11 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
   function paint() {
     const boxes = [];
     if (!enabled) return boxes;
+    const zoomText = state.view && active() && saved.every(p => {
+      const i = state.bars.findIndex(b => b.date === p.date);
+      return i >= state.view.start && i <= state.view.end;
+    }) ? '查看全图' : '放大波段';
+    if ($('fibZoom').textContent !== zoomText) $('fibZoom').textContent = zoomText;
     const c = state.chart, pair = draft(), points = pair.map(xy);
     const {left,right,top,priceBottom} = c;
     ctx.save();
@@ -304,4 +376,4 @@ function createFibonacci({state, canvas, ctx, draw, price, segment, $}) {
   }
   return {sync, paint, cancel, clean:() => enabled && clean.checked, suppressClick:() => consumed};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {fibonacciLevels, fibonacciExtremes};
+if (typeof module !== 'undefined' && module.exports) module.exports = {fibonacciLevels, fibonacciExtremes, fibonacciSwing};

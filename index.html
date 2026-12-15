@@ -255,7 +255,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 .index-shortcuts button[aria-pressed=true]{border-color:#4b8a91;background:#18343d;color:#a9eee1}
 .volume-chart-embed .index-shortcuts{display:none}
 </style>
-<link rel="stylesheet" href="./fibonacci.css?v=1">
+<link rel="stylesheet" href="./fibonacci.css?v=2">
 </head>
 <body>
 <header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
@@ -666,6 +666,9 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       </div>
       <div id="fibTools" hidden>
         <div class="fib-controls" role="group" aria-label="黄金分割线工具">
+          <button type="button" id="fibFollow" aria-pressed="true">自动画线</button>
+          <button type="button" id="fibRecall" hidden>恢复手绘</button>
+          <button type="button" id="fibZoom">放大波段</button>
           <button type="button" id="fibAuto">区间高低点</button>
           <button type="button" id="fibReverse">反向</button>
           <button type="button" id="fibReset">重画</button>
@@ -674,6 +677,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
           <label><input type="checkbox" id="fibClean">隐藏其他画线</label>
         </div>
         <p id="fibHint" role="status"></p>
+        <p id="fibPosition" hidden></p>
       </div>
       <div id="plot" class="plot">
         <canvas id="chart" tabindex="0" aria-label="日 K 线图。滚轮或触控板双指捏合缩放，按住拖动或双指左右滑动平移，双击复原视图。用左右方向键查看日线，按 Escape 清除十字线。"></canvas>
@@ -704,7 +708,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <section class="panel side-section"><div class="section-heading"><h2>趋势线交叉</h2><span>距最新日 K</span></div><ul id="crossings" class="cross-list"></ul></section>
     </aside>
   </div>
-  <details class="method"><summary>画线口径</summary><p>高低点取日 K 两侧各 4 根内的显著波段极值。主降线优先从通过检验的阶段高点起笔，结构视图聚焦该高点及其前后的日线。下降通道下沿与主降线平行，符合低点检验的独立下降线标为次级下降线。上升支撑和压力分别检验历史低点与高点。横向价位由重复触及的高低点聚合。箭头表示按最新日 K 价位计算的条件路径。</p><p>黄金分割线以起点 A 为 100%，终点 B 为 0%。由低到高画上涨回撤，由高到低画下跌反弹。可点击两次或拖动画线，拖动端点可微调。区间高低点取当前可见日 K 的最高和最低价，按时间顺序连接。每只股票、每种复权方式在当前浏览器独立保存一组线。黄金分割仅作图形参考，不参与趋势预警。</p></details>
+  <details class="method"><summary>画线口径</summary><p>高低点取日 K 两侧各 4 根内的显著波段极值。主降线优先从通过检验的阶段高点起笔，结构视图聚焦该高点及其前后的日线。下降通道下沿与主降线平行，符合低点检验的独立下降线标为次级下降线。上升支撑和压力分别检验历史低点与高点。横向价位由重复触及的高低点聚合。箭头表示按最新日 K 价位计算的条件路径。</p><p>黄金分割线以起点 A 为 100%，终点 B 为 0%。由低到高画上涨回撤，由高到低画下跌反弹。可点击两次或拖动画线，拖动端点可微调。区间高低点取当前可见日 K 的最高和最低价，按时间顺序连接。自动画线从最近 60 根日 K 中寻找最近的显著转折点，连接此后反向极值，要求起点未被突破、相隔至少 4 根日 K、波幅至少为起点价格的 5% 且不低于起点平均真实波幅（ATR）的 2 倍。没有符合条件的波段时，用该区间不同日期的最高、最低点。盘中极值随行情刷新，缩放不改变自动选点。手动画线按股票和复权方式保存在当前浏览器。黄金分割仅作图形参考，不参与趋势预警。</p></details>
   <dialog id="stockAlertDialog" class="dash-dialog">
     <form id="stockAlertForm">
       <h3 id="stockAlertTitle">设置个股预警</h3>
@@ -722,7 +726,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
-<script src="./fibonacci.js?v=1"></script>
+<script src="./fibonacci.js?v=2"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1050,7 +1054,7 @@ function analyze(bars, decimals = state.decimal) {
       { label: '跌破', value: breakdownLevel.value }, ...(lowerTarget ? [{ label: '下一支撑', value: lowerTarget.value }] : [])
     ] : [], support: breakdownLevel, nextSupport: lowerTarget }
   ];
-  return { trends, levels, box, crossings, paths, structure };
+  return { trends, levels, box, crossings, paths, structure, pivots };
 }
 
 let searchVersion = 0;
