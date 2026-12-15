@@ -255,6 +255,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 .index-shortcuts button[aria-pressed=true]{border-color:#4b8a91;background:#18343d;color:#a9eee1}
 .volume-chart-embed .index-shortcuts{display:none}
 </style>
+<link rel="stylesheet" href="./fibonacci.css?v=1">
 </head>
 <body>
 <header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
@@ -646,6 +647,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     <section id="chartPanel" class="panel chart-panel" aria-label="K 线与四线推演">
       <div class="toolbar">
         <span class="toolbar-name"><span id="fullscreenStock" class="fullscreen-stock"></span>日 K · 成交量</span>
+        <button type="button" id="fibToggle" class="chart-view-button" aria-pressed="false" aria-controls="fibTools" disabled>黄金分割</button>
         <div class="controls"><label for="windowSize">分析区间</label><select id="windowSize"><option value="180">180 根</option><option value="243">243 根</option><option value="360" selected>360 根</option><option value="500">500 根</option></select></div>
         <div class="controls"><label for="adjust">价格</label><select id="adjust"><option value="0">不复权</option><option value="1">前复权</option></select></div>
         <div class="controls"><label for="projection">向右延伸</label><select id="projection"><option value="30" selected>30 根</option><option value="39">39 根</option><option value="60">60 根</option><option value="120">120 根</option></select></div>
@@ -662,10 +664,22 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         <div id="scenarioChoices" class="scenario-choices" role="group" aria-label="切换推演走势"></div>
         <div class="scenario-meta"><button type="button" id="dualScenario" class="chart-view-button" aria-pressed="false" hidden>双向情景</button><span id="volumeStatus"></span><span class="scenario-context" id="scenarioContext"></span><a href="#scenarioGuidance">操作参考 ↓</a></div>
       </div>
+      <div id="fibTools" hidden>
+        <div class="fib-controls" role="group" aria-label="黄金分割线工具">
+          <button type="button" id="fibAuto">区间高低点</button>
+          <button type="button" id="fibReverse">反向</button>
+          <button type="button" id="fibReset">重画</button>
+          <button type="button" id="fibClear">清除</button>
+          <label><input type="checkbox" id="fibSnap" checked>吸附高低点</label>
+          <label><input type="checkbox" id="fibClean">隐藏其他画线</label>
+        </div>
+        <p id="fibHint" role="status"></p>
+      </div>
       <div id="plot" class="plot">
         <canvas id="chart" tabindex="0" aria-label="日 K 线图。滚轮或触控板双指捏合缩放，按住拖动或双指左右滑动平移，双击复原视图。用左右方向键查看日线，按 Escape 清除十字线。"></canvas>
         <p id="empty" class="empty">正在连接行情</p>
       </div>
+      <div id="fibLevels" class="mono" aria-label="黄金分割比例与价位" hidden></div>
       <ul id="levels" class="level-list" aria-label="支撑与压力"></ul>
       <div id="waveLegend" class="wave-legend" aria-label="波浪图图例" hidden>
         <span><i class="swatch" style="--line:#62d296"></i>下降通道</span>
@@ -690,7 +704,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <section class="panel side-section"><div class="section-heading"><h2>趋势线交叉</h2><span>距最新日 K</span></div><ul id="crossings" class="cross-list"></ul></section>
     </aside>
   </div>
-  <details class="method"><summary>画线口径</summary><p>高低点取日 K 两侧各 4 根内的显著波段极值。主降线优先从通过检验的阶段高点起笔，结构视图聚焦该高点及其前后的日线。下降通道下沿与主降线平行，符合低点检验的独立下降线标为次级下降线。上升支撑和压力分别检验历史低点与高点。横向价位由重复触及的高低点聚合。箭头表示按最新日 K 价位计算的条件路径。</p></details>
+  <details class="method"><summary>画线口径</summary><p>高低点取日 K 两侧各 4 根内的显著波段极值。主降线优先从通过检验的阶段高点起笔，结构视图聚焦该高点及其前后的日线。下降通道下沿与主降线平行，符合低点检验的独立下降线标为次级下降线。上升支撑和压力分别检验历史低点与高点。横向价位由重复触及的高低点聚合。箭头表示按最新日 K 价位计算的条件路径。</p><p>黄金分割线以起点 A 为 100%，终点 B 为 0%。由低到高画上涨回撤，由高到低画下跌反弹。可点击两次或拖动画线，拖动端点可微调。区间高低点取当前可见日 K 的最高和最低价，按时间顺序连接。每只股票、每种复权方式在当前浏览器独立保存一组线。黄金分割仅作图形参考，不参与趋势预警。</p></details>
   <dialog id="stockAlertDialog" class="dash-dialog">
     <form id="stockAlertForm">
       <h3 id="stockAlertTitle">设置个股预警</h3>
@@ -708,6 +722,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
+<script src="./fibonacci.js?v=1"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1328,6 +1343,7 @@ function applyWindow(preserve = false) {
   Object.assign(state, analyze(state.bars));
   state.wave = waveOverlay();
   renderChartMode();
+  fib.sync();
   state.activeCross = preserve && cross
     ? state.crossings.find(item => item.first.key === cross.first.key && item.second.key === cross.second.key) ?? null
     : null;
@@ -1567,6 +1583,7 @@ function renderCrossings() {
 
 const canvas = $('chart');
 const ctx = canvas.getContext('2d');
+const fib = createFibonacci({ state, canvas, ctx, draw, price, segment, $ });
 const axisFont = '11px "IBM Plex Mono", Menlo, Consolas, monospace';
 const labelFont = '11px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 function segment(x1, y1, x2, y2, color, width = 1, dash = []) {
@@ -1636,7 +1653,7 @@ function draw() {
   const x = i => left + (i - xStart) * step;
   const pair = state.structure && state.dualPaths ? dualScenarios() : [];
   const dual = pair.length === 2;
-  const scenarios = wave ? [] : dual ? pair : [state.paths.find(path => path.key === state.scenarioKey)];
+  const scenarios = wave || fib.clean() ? [] : dual ? pair : [state.paths.find(path => path.key === state.scenarioKey)];
   const projected = scenarios.map(scenario => scenario.points.map((point, index) => ({
     ...point, color: scenario.color,
     i: last + horizon * (dual && scenario.points.length === 2 ? (index ? 0.88 : 0.37) : (index + 1) / (scenario.points.length + 1))
@@ -1650,12 +1667,12 @@ function draw() {
   let min = Math.min(...scaleBars.map(bar => bar.low));
   let max = Math.max(...scaleBars.map(bar => bar.high));
   const spread = Math.max(max - min, Math.abs(scaleBars.at(-1).close) * 0.025, 0.02);
-  const visibleCrosses = wave ? [] : state.crossings.filter(cross => cross.i >= xStart && cross.i <= xEnd &&
+  const visibleCrosses = wave || fib.clean() ? [] : state.crossings.filter(cross => cross.i >= xStart && cross.i <= xEnd &&
     (cross === state.activeCross || (cross.value >= min - spread * 0.36 && cross.value <= max + spread * 0.36)));
   const rangeMarks = visibleCrosses.map(cross => cross.value);
   rangeMarks.push(...visiblePoints.map(point => point.value));
   for (const bar of visibleBars) rangeMarks.push(...bar.ma.filter(value => value !== null));
-  const lines = wave?.lines ?? state.trends.concat(state.levels).filter(Boolean);
+  const lines = fib.clean() ? [] : wave?.lines ?? state.trends.concat(state.levels).filter(Boolean);
   for (const line of lines) {
     for (const index of [Math.max(xStart, Math.min(last, xEnd)), xEnd]) {
       if (line.start > index) continue;
@@ -1679,7 +1696,7 @@ function draw() {
   const volumeY = value => volBottom - value / maxVol * (volBottom - volTop - 1);
   const boundary = x(lastX);
   const futureLeft = Math.max(left, boundary);
-  state.chart = { left, right, top, bottom: volBottom, step, boundary, xStart, xEnd, fullEnd, firstVisible, lastVisible };
+  state.chart = { left, right, top, priceBottom, min, max, x, y, bottom: volBottom, step, boundary, xStart, xEnd, fullEnd, firstVisible, lastVisible };
 
   ctx.fillStyle = '#121925';
   ctx.fillRect(left, top, right - left, volBottom - top);
@@ -1776,7 +1793,7 @@ function draw() {
   ctx.rect(left, top, right - left, priceBottom - top);
   ctx.clip();
   drawAverages(visibleBars, firstVisible, x, y, 'ma', PRICE_AVERAGES);
-  if (!wave && state.box) {
+  if (!fib.clean() && !wave && state.box) {
     const { bottom, top: ceiling, start, end } = state.box;
     ctx.fillStyle = '#81aaff16';
     ctx.strokeStyle = '#8eaddc70';
@@ -1787,12 +1804,12 @@ function draw() {
   if (!wave && showClose) segment(focused ? left : x(last), closeY, right, closeY,
     focused ? '#45cfb895' : '#6c85a155', 1, focused ? [2, 4] : []);
   const horizontalValues = new Set();
-  for (const level of wave ? [] : state.levels.filter(Boolean)) {
+  for (const level of wave || fib.clean() ? [] : state.levels.filter(Boolean)) {
     if (level.start > xEnd || horizontalValues.has(level.b)) continue;
     horizontalValues.add(level.b);
     segment(x(level.start), y(level.b), right, y(level.b), level.color + '96');
   }
-  for (const line of wave?.lines ?? state.trends.filter(Boolean)) {
+  for (const line of fib.clean() ? [] : wave?.lines ?? state.trends.filter(Boolean)) {
     if (line.start > xEnd) continue;
     const start = wave || line.key === 'key' ? Math.max(xStart, line.start) : xStart;
     segment(x(start), y(lineAt(line, start)), right, y(lineAt(line, xEnd)), line.color,
@@ -1852,7 +1869,7 @@ function draw() {
   }
   ctx.restore();
 
-  const labelBoxes = [];
+  const labelBoxes = fib.paint();
   const overlapsLabel = box => labelBoxes.some(label =>
     box.x < label.x + label.width + 5 && box.x + box.width + 5 > label.x &&
     box.y < label.y + label.height + 4 && box.y + box.height + 4 > label.y);
@@ -1869,7 +1886,7 @@ function draw() {
       });
   };
 
-  if (wave) {
+  if (wave && !fib.clean()) {
     ctx.font = labelFont;
     ctx.textAlign = 'left';
     for (const point of wave.points) {
@@ -1913,7 +1930,7 @@ function draw() {
     }
   }
 
-  if (!wave && dual && w >= 780 && xEnd > last) {
+  if (!fib.clean() && !wave && dual && w >= 780 && xEnd > last) {
     const box = { x: right - 266, y: top + 14, width: 252, height: 60 };
     if (!coversPrice(box)) {
       labelBoxes.push(box);
@@ -1941,7 +1958,7 @@ function draw() {
 
   ctx.font = axisFont;
   ctx.textAlign = 'left';
-  if (!wave && state.structure) {
+  if (!fib.clean() && !wave && state.structure) {
     for (const [index, anchor] of [state.structure.peak, state.structure.low].entries()) {
       if (!anchor || anchor.i < xStart || anchor.i > xEnd) continue;
       const xp = x(anchor.i), yp = y(anchor.value);
@@ -1980,7 +1997,7 @@ function draw() {
   const calloutHeight = w >= 650 ? 27 : 20;
   ctx.font = (w >= 650 ? '650 15px' : '600 11px') + ' "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
   ctx.textAlign = 'left';
-  for (const [i, line] of wave ? [] : state.trends.entries()) {
+  for (const [i, line] of wave || fib.clean() ? [] : state.trends.entries()) {
     if (!line) continue;
     const [fraction, preferredSide] = calloutPositions[i];
     const text = line.key === 'key' ? '关键支撑 ' + price(line.b) : w >= 650 ? line.name : line.short;
@@ -2031,7 +2048,7 @@ function draw() {
       text: cross.i > last ? '+' + (cross.i - last).toFixed(1) + ' · ' + price(cross.value) : price(cross.value),
       color: '#e1ebfe', background: '#263a56'
     }));
-  for (const level of wave ? [] : state.levels.filter(Boolean)) {
+  for (const level of wave || fib.clean() ? [] : state.levels.filter(Boolean)) {
     const historyEnd = level.key === 'box' ? level.end : last;
     annotations.push({
       xp: Math.max(left, x(level.start)) + 6, yp: y(level.b), limit: Math.min(right, x(historyEnd)),
@@ -2115,7 +2132,7 @@ function setChartView(event, span, proposedStart) {
 let drag = null;
 let didDrag = false;
 canvas.addEventListener('click', event => {
-  if (didDrag) return;
+  if (fib.suppressClick() || didDrag) return;
   const dx = plotOffset(event);
   if (dx === null || dx > state.chart.boundary) return;
   const { xStart, left, step } = state.chart;
@@ -2203,7 +2220,7 @@ canvas.addEventListener('gestureend', event => {
   gestureScale = null;
 }, { passive: false });
 canvas.addEventListener('dblclick', event => {
-  if (didDrag || !state.view) return;
+  if (fib.suppressClick() || didDrag || !state.view) return;
   state.view = null;
   draw();
   followPointer(event);
@@ -3735,6 +3752,7 @@ const patterns = createPatternScreen({ readSinaFunds, publicTencentQuotes, publi
 
 function openView(view, symbol, mode = 'live', replayTarget) {
   const changed = market.view !== view;
+  if (changed && market.view === 'stock') fib.cancel();
   if (changed && market.view === 'patterns') patterns.leave();
   if (changed && market.view === 'leaders') leaders.leave();
   if (changed && market.view === 'limit-review') limitReview.leave();

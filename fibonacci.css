@@ -1,0 +1,33 @@
+#fibToggle{display:inline-flex;gap:7px;align-items:center;color:#f3ca83;border-color:#705c3f;background:#26241f}
+#fibToggle::before{content:"";width:15px;height:12px;border-block:1px solid currentColor;background:linear-gradient(transparent 25%,currentColor 25% 34%,transparent 34% 59%,currentColor 59% 68%,transparent 68%)}
+#fibToggle[aria-pressed=true]{background:#f4ca78;border-color:#f4ca78;color:#1c1c1c}
+#fibToggle:disabled,#fibTools button:disabled{opacity:.5;cursor:default}
+#fibTools{padding:10px 14px;border-block:1px solid #334259;background:#151f2f}
+.fib-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.fib-controls button{border:1px solid #3c4b62;border-radius:6px;background:#1b293e;padding:5px 11px;font-size:13px}
+.fib-controls button:not(:disabled):hover{border-color:#f4ca78}
+#fibAuto{color:#ffda96;background:#302b23;border-color:#756044}
+.fib-controls label{display:flex;align-items:center;gap:5px;color:#c0cfe3;margin-left:5px;cursor:pointer;font-size:13px}
+.fib-controls input{margin:0;accent-color:#f4ca78;width:15px;height:15px}
+#fibHint{margin:7px 0 0;font-size:13px;line-height:1.5;color:#f5d398;font-variant-numeric:tabular-nums}
+#fibLevels{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#0e1623;padding:9px;border-block:1px solid #2c394e}
+#fibLevels span{text-align:center;line-height:1.5;font-size:12px;color:#a8b9d0}
+#fibLevels b{display:block;font-size:14px;color:#e7effa;font-weight:500}
+#fibLevels .fib-key,#fibLevels .fib-key b{color:#ffcf78}
+#chart.fib-drawing{touch-action:none;cursor:crosshair;user-select:none}
+#chart.fib-ready{touch-action:none;cursor:crosshair}
+#chart.fib-grab{cursor:grab}
+#chart.fib-moving{touch-action:none;cursor:grabbing}
+@media(max-width:620px){
+ #fibTools{padding:8px}
+ .fib-controls{gap:5px}
+ .fib-controls button{padding:7px 8px}
+ .fib-controls label{padding:5px 0}
+ #fibLevels{grid-template-columns:repeat(4,1fr);gap:6px 2px;padding:7px 2px}
+ #fibLevels b{font-size:13px}
+}
+#fibToggle,.fib-controls button,.fib-controls label{touch-action:manipulation}
+@media(max-width:620px){
+ #fibHint{min-height:3em}
+ #fibTools .fib-controls label{margin-left:2px}
+}
