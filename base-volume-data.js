@@ -1,0 +1,137 @@
+'use strict';
+
+function createBaseVolumeData(sources,status) {
+  const {publicTencentHistory,publicSinaHistory,readSinaFunds}=sources;
+  const providers={...sources,
+    async readSinaFunds(...args) {
+      try {return await readSinaFunds(...args);}
+      catch {return readSinaFunds(...args);}
+    },
+    async publicTencentHistory(symbol,limit,adjusted,signal) {
+      try {return await publicTencentHistory(symbol,limit,false,signal);}
+      catch (e) {
+        signal.throwIfAborted();
+        const rows=await publicSinaHistory(symbol,limit,signal);
+        return {rows:rows.map(b=>[b.day,b.open,b.close,b.high,b.low,b.volume])};
+      }
+    }
+  };
+  const data=createPatternData(providers,status);
+  const {parallel,calendar,universe,ticker,quotes,quoteBar,time}=data;
+  const histories=new Map(), morning=new Map();
+  let session;
+  function parse(rows,date) {
+    const bars=rows.filter(b=>b.d<date && b.v>0);
+    if (!bars.length || bars.some((b,i)=>!patternRules.valid(b) || (i && b.d<=bars[i-1].d))) {
+      throw new Error('日线无效');
+    }
+    return bars;
+  }
+
+  async function history(q,cal,signal) {
+    if (histories.has(q.symbol)) return;
+    let bars;
+    try {
+      const rows=await publicSinaHistory(q.symbol,36,signal);
+      bars=parse(rows.map(b=>({d:b.day,o:+b.open,c:+b.close,h:+b.high,l:+b.low,v:+b.volume/100})),cal.date);
+      if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
+    } catch {
+      signal.throwIfAborted();
+      const {rows}=await publicTencentHistory(q.symbol,36,false,signal);
+      bars=parse(rows.map(([d,o,c,h,l,v])=>({d,o:+o,c:+c,h:+h,l:+l,v:+v})),cal.date);
+    }
+    signal.throwIfAborted();
+    if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
+    histories.set(q.symbol,bars);
+  }
+
+  function evaluate(snapshot,options) {
+    const rows=[], misses=[];
+    let failed=0, short=0;
+    for (const q of snapshot.ready) {
+      const past=histories.get(q.symbol);
+      let reason;
+      if (!past || Math.abs(past.at(-1).c-q.previous)>.005) {
+        failed++;
+        reason='日线缺失或与昨收不一致';
+      } else if (past.length<options.min+2) {
+        short++;
+        reason='历史不足';
+      } else {
+        const bars=[...past,quoteBar(q)];
+        const h=baseVolumeRules.analyze(q.symbol.slice(2),bars,{...options,closed:snapshot.closed});
+        if (!h.reason) {
+          const am=time(q)<='11:30:00'?q.volume:morning.get(q.symbol);
+          rows.push({q,bars,h,am,flags:baseVolumeRules.flags(h,snapshot.market,am)});
+        } else reason=h.reason;
+      }
+      if (reason && snapshot.custom) misses.push({q,reason});
+    }
+    rows.sort((a,b)=>b.h.ratio-a.h.ratio || a.q.symbol.localeCompare(b.q.symbol));
+    return {rows,misses,failed,short};
+  }
+  async function checkMorning(snapshot,signal) {
+    // This only enriches matches. A missing minute series never changes the base rule.
+    const {rows}=evaluate(snapshot,{min:3,max:20,support:'close'});
+    const candidates=rows.filter(({q,h})=>h.stage===3 && time(q)>'11:30:00' && !morning.has(q.symbol));
+    await parallel(candidates,3,signal,async ({q})=>{
+      try {
+        const points=await sources.intraday(q.symbol,snapshot.date);
+        signal.throwIfAborted();
+        if (points.length<120) return;
+        const volume=points.slice(0,120).reduce((sum,row)=>sum+row[1],0);
+        if (Number.isFinite(volume) && volume>=0 && volume<=q.volume*1.01) morning.set(q.symbol,volume);
+      } catch {signal.throwIfAborted();}
+    },'复核上午成交量');
+  }
+
+  async function scan(codes,signal,update) {
+    let cal=await calendar(signal);
+    signal.throwIfAborted();
+    if (cal.date!==session) {
+      session=cal.date;
+      histories.clear();
+      morning.clear();
+    }
+    const symbols=codes.length?codes.map(ticker):await universe(cal.date,signal);
+    signal.throwIfAborted();
+    const start=Date.now();
+    async function snapshot() {
+      const {usable,counts}=await quotes(symbols,cal,signal);
+      signal.throwIfAborted();
+      return {...cal,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
+        usable,counts,ready:[],done:false};
+    }
+    let s=await snapshot(), streak=0;
+    let progressive=s.usable.some(q=>!histories.has(q.symbol));
+    if (progressive) update(s);
+    async function process(q) {
+      try {await history(q,cal,signal);streak=0;}
+      catch {signal.throwIfAborted();streak++;}
+      signal.throwIfAborted();
+      s.ready.push(q);
+      if (progressive && s.ready.length%100===0) update(s);
+      if (streak>=30) throw new Error('连续 30 只日线缺失，已暂停，请稍后重试');
+    }
+    await parallel(s.usable,7,signal,process,'核对涨停与成交量');
+    const retry=s.ready.filter(q=>!histories.has(q.symbol));
+    if (retry.length && retry.length<=30) await parallel(retry,3,signal,async q=>{
+      try {await history(q,cal,signal);} catch {signal.throwIfAborted();}
+    },'重试缺失日线');
+    if (!cal.closed && Date.now()-start>25000) {
+      cal=await calendar(signal);
+      signal.throwIfAborted();
+      if (cal.date!==session) throw new Error('交易日切换，请重新扫描');
+      progressive=false;
+      s=await snapshot();
+      await parallel(s.usable,4,signal,process,'更新行情');
+    }
+    update(s);
+    await checkMorning(s,signal);
+    signal.throwIfAborted();
+    s.done=true;
+    update(s);
+    return s;
+  }
+  return {scan,evaluate,time};
+}
