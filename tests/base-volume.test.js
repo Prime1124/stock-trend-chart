@@ -82,3 +82,13 @@ test('Index must close above its rising MA20',()=>{
   index[20].c=2999;
   assert.equal(market(index),false);
 });
+test('STAR quotes, main board quotes and either minute source convert to lots exactly once',()=>{
+  const {quoteDivisor,morningLots}=require('../base-volume-rules.js');
+  assert.equal(quoteDivisor({symbol:'1.688069',price:36.1,amount:247095302,volume:6648947}),100);
+  assert.equal(quoteDivisor({symbol:'0.002396',price:24.74,amount:1810036305,volume:729407}),1);
+  const points=Array.from({length:240},()=>[1234,100]);
+  assert.equal(morningLots(points,24000),12000);
+  assert.equal(morningLots(points,240),120);
+  assert.equal(morningLots(points.slice(0,119),240),null);
+  assert.equal(morningLots(points,100),null);
+});

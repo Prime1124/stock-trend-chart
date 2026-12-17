@@ -10,6 +10,20 @@ const baseVolumeRules = (() => {
   };
   const fen=n=>Math.round(n*100);
   const rate=code=>/^[489]/.test(code)?30:/^(30|68)/.test(code)?20:10;
+  // Tencent STAR Market volumes may be in shares. Sina input is already in lots.
+  function quoteDivisor(q) {
+    if (q.amount>0 && q.price>0 && q.volume>0) return q.amount/q.volume/q.price<10?100:1;
+    return q.symbol.startsWith('1.68')?100:1;
+  }
+  function morningLots(points,currentLots) {
+    if (points.length<120 || !(currentLots>0)) return null;
+    const total=points.reduce((a,b)=>a+b[1],0);
+    const divisor=total>currentLots*10?100:1;
+    const fraction=total/divisor/currentLots;
+    if (!Number.isFinite(fraction) || fraction<.85 || fraction>1.03) return null;
+    const am=points.slice(0,120).reduce((s,b)=>s+b[1],0)/divisor;
+    return am>=0 && am<=currentLots*1.01?am:null;
+  }
   function sealed(bars,i,code) {
     // Use unadjusted prices and integer fen for tick rounding. Skip IPO exemptions.
     if (i< (rate(code)===30?1:5)) return false;
@@ -54,6 +68,6 @@ const baseVolumeRules = (() => {
     const ma=index.slice(-20).reduce((sum,b)=>sum+b.c,0)/20;
     return index.at(-1).c>ma+1e-9 && index.at(-1).c>index.at(-21).c;
   }
-  return {analyze,flags,levels,filters,market,sealed};
+  return {analyze,flags,levels,filters,market,sealed,quoteDivisor,morningLots};
 })();
 if (typeof module!=='undefined') module.exports=baseVolumeRules;

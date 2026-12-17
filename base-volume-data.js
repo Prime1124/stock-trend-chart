@@ -38,7 +38,7 @@ function createBaseVolumeData(sources,status) {
     } catch {
       signal.throwIfAborted();
       const {rows}=await publicTencentHistory(q.symbol,36,false,signal);
-      bars=parse(rows.map(([d,o,c,h,l,v])=>({d,o:+o,c:+c,h:+h,l:+l,v:+v})),cal.date);
+      bars=parse(rows.map(([d,o,c,h,l,v])=>({d,o:+o,c:+c,h:+h,l:+l,v:+v/q.divisor})),cal.date);
     }
     signal.throwIfAborted();
     if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
@@ -78,9 +78,8 @@ function createBaseVolumeData(sources,status) {
       try {
         const points=await sources.intraday(q.symbol,snapshot.date);
         signal.throwIfAborted();
-        if (points.length<120) return;
-        const volume=points.slice(0,120).reduce((sum,row)=>sum+row[1],0);
-        if (Number.isFinite(volume) && volume>=0 && volume<=q.volume*1.01) morning.set(q.symbol,volume);
+        const volume=baseVolumeRules.morningLots(points,q.volume);
+        if (volume!=null) morning.set(q.symbol,volume);
       } catch {signal.throwIfAborted();}
     },'复核上午成交量');
   }
@@ -97,7 +96,11 @@ function createBaseVolumeData(sources,status) {
     signal.throwIfAborted();
     const start=Date.now();
     async function snapshot() {
-      const {usable,counts}=await quotes(symbols,cal,signal);
+      const {usable:raw,counts}=await quotes(symbols,cal,signal);
+      const usable=raw.map(q=>{
+        const divisor=baseVolumeRules.quoteDivisor(q);
+        return {...q,divisor,volume:q.volume/divisor};
+      });
       signal.throwIfAborted();
       return {...cal,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
         usable,counts,ready:[],done:false};
