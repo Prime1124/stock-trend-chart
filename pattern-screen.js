@@ -64,7 +64,9 @@ function createPatternData({ readSinaFunds, publicTencentQuotes, publicTencentHi
     const closed = time(index) >= '15:00:00' && (date < today || clock >= '15:00');
     if (date < today && !closed) throw new Error('上一交易日未取得收盘快照');
     const prior = days.filter(d => d < date).slice(-10);
-    return {date, prior, closed, indexAt:index.at};
+    const indexBars=history.rows.filter(r=>r[0]<date && +r[5]>0).map(r=>({d:r[0],c:+r[2]}));
+    indexBars.push({d:date,c:index.price});
+    return {date, prior, closed, indexAt:index.at, indexBars};
   }
 
   async function quotes(symbols, cal, signal) {
