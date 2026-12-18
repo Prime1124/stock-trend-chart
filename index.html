@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="./probe-screen.css?v=1">
 <link rel="stylesheet" href="./wave-screen.css?v=1">
 <link rel="stylesheet" href="./base-volume.css?v=1">
+<link rel="stylesheet" href="./pullback.css?v=1">
 <style>
 :root{color-scheme:dark;--bg:#0a101a;--panel:#111a27;--border:#273348;--text:#e9eef8;--muted:#a1b0c5;--faint:#8191ab;--accent:#8eb5ff;--up:#ff747b;--down:#49d9ae;--red:#ffa281;--channel:#70b6ff;--rise:#61d9c2;--support:#f4ca78;--pressure:#b8a0fa;--box:#8eaddc}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
@@ -261,7 +262,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 <link rel="stylesheet" href="./fibonacci.css?v=2">
 </head>
 <body>
-<header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
+<header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
 <main id="marketWorkspace" class="dash">
   <section id="marketOverview" class="dash-view" aria-labelledby="marketTitle">
     <div class="dash-heading">
@@ -507,6 +508,46 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         <p>整理期从涨停次日到昨天，不含涨停日和今天。支撑要求覆盖整理期和今天，价格相等视为守住。收盘模式在盘中用最新价试算，最终以收盘价为准。</p>
         <p>前天、昨天的成交量必须分别严格低于涨停前一天的成交量，无需连续递减。今日累计量除以昨日全天量，按达到的最高阶段归类。仅比较成交量，不要求阳包阴。</p>
         <p>新浪和腾讯提供不复权日线、目录及行情，上午量取自分时数据。除权除息、停牌、特殊涨跌幅及接口延迟可能影响判断。仅供观察，不执行交易。</p>
+      </details>
+    </article>
+  </section>
+  <section id="marketPullback" class="dash-view" aria-labelledby="pbTitle" hidden>
+    <div class="dash-heading">
+      <div><h2 id="pbTitle">涨停回踩 · I4 / I5 / I6</h2>
+        <p class="dash-muted">近 10 个交易日曾封板，今日低于昨收和最近涨停价，且守住涨停日最低价。按今日成交量占涨停日成交量的比例分组。</p>
+      </div>
+      <div class="dash-actions">
+        <label><input id="pbAuto" type="checkbox" checked> 盘中自动刷新</label>
+        <button class="dash-button" id="pbCopy">复制网址</button>
+        <button class="dash-button" id="pbExport" disabled>导出 CSV</button>
+      </div>
+    </div>
+    <article class="dash-card">
+      <form class="dash-actions" id="pbScope">
+        <select id="pbTail" aria-label="价格尾数">
+          <option value="22">开高低收任一尾数 .22</option>
+          <option value="any">不限尾数</option>
+        </select>
+        <input type="search" id="pbCodes" aria-label="指定沪深股票" maxlength="800" placeholder="六位代码，多个用逗号分隔">
+        <button type="submit" class="dash-button">查指定股票</button>
+        <button type="button" class="dash-button dash-primary" id="pbAll">扫描沪深 A 股</button>
+        <button type="button" class="dash-button" id="pbStop" hidden>暂停</button>
+      </form>
+      <div id="pbStatus" class="dash-muted" role="status"></div>
+      <progress id="pbMeter" aria-label="回踩扫描进度" hidden></progress>
+      <div id="pbIssue" role="alert"></div>
+      <div id="pbTabs" role="group" aria-label="选择成交量分组"></div>
+      <div id="pbCoverage" class="dash-muted"></div>
+      <div id="pbResults" data-adjustment="0"></div>
+    </article>
+    <article class="dash-card">
+      <div class="dash-card-head"><h3>历史上涨概率</h3><span class="dash-muted" id="pbHistoryScope"></span></div>
+      <table id="pbHistory"><thead><tr><th>模型</th><th>样本</th><th>5 天</th><th>8 天</th><th>13 天</th></tr></thead><tbody></tbody></table>
+      <p class="dash-note">2011-01-04 至 2026-11-23 的沪深 A 股信号。次日开盘买入，买入日计第 1 天，比较到期复权收盘价与买入价。剔除开盘涨停及数据不完整的样本，未计成本。历史结果不代表个股未来表现。</p>
+      <details><summary>查看筛选规则与数据说明</summary>
+        <p>以今天之前最近一次收盘涨停为准，回看不超过 10 个交易日。只要求今日收盘守住涨停日最低价，盘中跌破后收回仍可入选。盘中使用最新价和累计成交量试算，尾数及分组可能变化，收盘后再确认。</p>
+        <p>开、高、低、收取不复权价格，尾数精确到分。今日量除以涨停日全天量，70% 和 100% 归 I4，150% 归 I5，200% 归 I6。不限尾数时，历史数据同步切换为全样本。</p>
+        <p>行情来自腾讯和新浪。按主板 10%、创业板及科创板 20% 核算涨停价，过滤当前 ST、退市整理、无成交及不足 20 个历史交易日的股票。已识别的分红送转按除权参考价核算，涨停之后跨除权日的回踩跳过。停牌、缺少除权数据、历史风险警示变更、特殊涨幅限制和接口延迟可能造成偏差。点击股票名可打开不复权个股推演。</p>
       </details>
     </article>
   </section>
@@ -3033,9 +3074,11 @@ document.addEventListener('market-stock-loaded', () => {
 </aside>
 <script src="./pattern-rules.js?v=1"></script>
 <script src="./pattern-screen.js?v=3"></script>
-<script src="./base-volume-rules.js?v=2"></script>
-<script src="./base-volume-data.js?v=2"></script>
+<script src="./base-volume-rules.js?v=3"></script>
+<script src="./base-volume-data.js?v=3"></script>
 <script src="./base-volume.js?v=1"></script>
+<script src="./pullback-rules.js?v=1"></script>
+<script src="./pullback.js?v=1"></script>
 <script src="./wave-rules.js?v=1"></script>
 <script src="./wave-history.js?v=1"></script>
 <script src="./wave-screen.js?v=1"></script>
@@ -3070,7 +3113,7 @@ const quoteNames = {
 const refreshButtons = document.querySelectorAll('[data-market-refresh]');
 const colors = { up: '#f87982', down: '#55d2ae', neutral: '#8499b6', amber: '#edc470', blue: '#87b7fc' };
 const market = { quotes: new Map(), dates: [], pools: new Map(), errors: {}, view: 'overview', hotspot: 'relay' };
-const viewIds = { overview: 'marketOverview', leaders: 'marketLeaders', events: 'marketEvents', alerts: 'marketAlerts', selector: 'marketVolumeSelector', patterns: 'marketPatterns', 'base-volume': 'marketBaseVolume', wave: 'marketWave', probe: 'marketProbe', 'limit-review': 'marketLimitReview', hotspots: 'marketHotspots', scanner: 'marketScanner', global: 'marketGlobal', stock: 'stockWorkspace' };
+const viewIds = { overview: 'marketOverview', leaders: 'marketLeaders', events: 'marketEvents', alerts: 'marketAlerts', selector: 'marketVolumeSelector', patterns: 'marketPatterns', 'base-volume': 'marketBaseVolume', pullback: 'marketPullback', wave: 'marketWave', probe: 'marketProbe', 'limit-review': 'marketLimitReview', hotspots: 'marketHotspots', scanner: 'marketScanner', global: 'marketGlobal', stock: 'stockWorkspace' };
 const money = value => Number.isFinite(value) ? (value / 1e8).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 亿' : '—';
 const signed = (value, digits = 2) => Number.isFinite(value) ? (value > 0 ? '+' : '') + value.toFixed(digits) : '—';
 const pct = value => Number.isFinite(value) ? signed(value) + '%' : '—';
@@ -3917,6 +3960,7 @@ const scanSources = { readSinaFunds, publicTencentQuotes, publicTencentHistory,
   publicSinaHistory, stockClock, stockMarketOpen, esc, pct, tone, stockButton };
 const patterns = createPatternScreen(scanSources);
 const baseVolume = createBaseVolumeScreen({...scanSources, intraday:limitMarket.intraday});
+const pullback = createPullbackScreen(scanSources);
 const waves = createWaveScreen(scanSources);
 const probes = createProbeScreen({...scanSources, topicPool, getMarket, intraday:limitMarket.intraday});
 
@@ -3925,6 +3969,7 @@ function openView(view, symbol, mode = 'live', replayTarget) {
   if (changed && market.view === 'stock') fib.cancel();
   if (changed && market.view === 'patterns') patterns.leave();
   if (changed && market.view === 'base-volume') baseVolume.leave();
+  if (changed && market.view === 'pullback') pullback.leave();
   if (changed && market.view === 'wave') waves.leave();
   if (changed && market.view === 'probe') probes.leave();
   if (changed && market.view === 'leaders') leaders.leave();
@@ -3944,6 +3989,7 @@ function openView(view, symbol, mode = 'live', replayTarget) {
   }
   if (view === 'patterns') patterns.open();
   else if (view === 'base-volume') baseVolume.open();
+  else if (view === 'pullback') pullback.open();
   else if (view === 'wave') waves.open();
   else if (view === 'probe') probes.open();
   else if (view === 'leaders') leaders.open();
@@ -3964,7 +4010,7 @@ document.addEventListener('click', event => {
   const ack = event.target.closest('[data-ack]');
   if (open) openView(open.dataset.openView);
   if (stock) {
-    if (stock.closest('#marketProbe, #marketWave, #marketBaseVolume')) {
+    if (stock.closest('#marketProbe, #marketWave, #marketBaseVolume, #marketPullback')) {
       $('adjust').value = stock.closest('[data-adjustment]').dataset.adjustment;
       $('windowSize').value = '360';
     }
@@ -5198,7 +5244,7 @@ const publicQuery = new URLSearchParams(location.search);
 const publicView = publicQuery.get('view');
 const publicSymbol = publicQuery.get('symbol');
 if (publicView === 'stock' && /^[01]\.\d{6}$/.test(publicSymbol)) openView('stock', publicSymbol, 'wave');
-else if (['leaders', 'selector', 'patterns', 'probe', 'wave', 'base-volume', 'limit-review'].includes(publicView)) openView(publicView);
+else if (['leaders', 'selector', 'patterns', 'probe', 'wave', 'base-volume', 'pullback', 'limit-review'].includes(publicView)) openView(publicView);
 else if (!location.search) openView('leaders');
 
 renderStockAlerts();
@@ -5206,7 +5252,7 @@ scanStockAlerts();
 checkTrendAlerts();
 setInterval(scanStockAlerts, QUOTE_REFRESH_MS);
 setInterval(checkTrendAlerts, 15000);
-if (!['leaders', 'patterns', 'probe', 'wave', 'base-volume'].includes(market.view)) refreshMarket();
+if (!['leaders', 'patterns', 'probe', 'wave', 'base-volume', 'pullback'].includes(market.view)) refreshMarket();
 
 })();
 </script>

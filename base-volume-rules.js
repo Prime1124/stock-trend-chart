@@ -24,10 +24,10 @@ const baseVolumeRules = (() => {
     const am=points.slice(0,120).reduce((s,b)=>s+b[1],0)/divisor;
     return am>=0 && am<=currentLots*1.01?am:null;
   }
-  function sealed(bars,i,code) {
+  function sealed(bars,i,code,reference) {
     // Use unadjusted prices and integer fen for tick rounding. Skip IPO exemptions.
     if (i< (rate(code)===30?1:5)) return false;
-    const previous=fen(bars[i-1].c);
+    const previous=fen(reference??bars[i-1].c);
     const limit=Math.floor((previous*(100+rate(code))+50)/100);
     return limit>previous && fen(bars[i].h)===limit && fen(bars[i].c)===limit;
   }

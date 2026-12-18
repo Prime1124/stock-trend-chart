@@ -1,0 +1,44 @@
+#marketPullback{font-size:13px;font-variant-numeric:tabular-nums}
+#marketPullback article+article{margin-top:14px}
+#marketPullback label{display:flex;align-items:center;gap:6px;cursor:pointer;color:#c0d1e5}
+#marketPullback input,#pbMeter{accent-color:var(--dash-accent)}
+#marketPullback small,#pbHistory th{font-size:12px;color:var(--dash-sub);font-weight:400}
+#pbCodes,#pbTail{max-width:100%;background:#0b1523;color:#d7e4f6;border:1px solid #394e68;border-radius:7px;padding:8px 10px}
+#pbCodes{width:244px}
+#pbMeter{width:100%;height:6px}
+#pbStatus{margin-top:12px}
+#pbIssue{color:#edc687;font-size:12px}
+#pbTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#pbTabs button{--pb:#9ec9ff;background:#111e2f;border:1px solid #30435e;padding:12px 16px;display:grid;grid-template-columns:auto auto;align-items:center;border-radius:9px;text-align:left;gap:4px;color:#e4edff}
+#pbTabs button[value=I4],#marketPullback [data-model=I4]{--pb:#6bd6c2}
+#pbTabs button[value=I5],#marketPullback [data-model=I5]{--pb:#a7baff}
+#pbTabs button[value=I6],#marketPullback [data-model=I6]{--pb:#f2c377}
+#pbTabs button:hover,#pbTabs button[aria-pressed=true]{border-color:var(--pb);background:#1c2c41}
+#pbTabs b{font-size:22px;text-align:right;color:var(--pb)}
+#pbTabs small{grid-column:1/-1}
+.pb-miss,.pb-hit,#marketPullback details{border-top:1px solid var(--dash-edge);margin-top:13px;padding-top:13px;color:#bacce1;line-height:1.8}
+.pb-hit{display:grid;grid-template-columns:1.25fr 1fr 3fr;align-items:center;gap:18px}
+.pb-hit .table-stock{font-size:16px}
+.pb-hit strong{font-size:19px;color:var(--pb)}
+.pb-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pb-nums span{border-radius:6px;padding:6px 10px;background:#182638;font-size:12px}
+.pb-nums b{display:block;font-size:14px;font-weight:500;color:#e4edff}
+#pbHistory{width:100%;border-collapse:collapse;text-align:right}
+#pbHistory td,#pbHistory th{padding:9px 6px;border-bottom:1px solid var(--dash-edge)}
+#pbHistory .pb-selected{background:#1c2c41;color:var(--pb)}
+#pbHistory th:first-child{text-align:left;color:var(--pb);font-weight:600}
+#marketPullback summary{cursor:pointer;color:#9ec9ff}
+#marketPullback details p{margin:7px 0 0}
+@media(max-width:900px){
+ .pb-hit{grid-template-columns:1fr 1fr;gap:11px}
+ .pb-nums{grid-column:1/-1}
+ #pbTabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+}
+@media(max-width:600px){
+ #pbTabs button{padding:8px 10px}
+ #pbCodes,#pbTail{width:100%}
+ #pbScope button{flex:auto;padding-inline:6px}
+ .pb-nums{grid-template-columns:1fr 1fr}
+ #pbHistory td,#pbHistory th{padding:8px 2px;font-size:12px}
+ .pb-hit strong{font-size:16px}
+}

@@ -1,6 +1,6 @@
 'use strict';
 
-function createBaseVolumeData(sources,status) {
+function createBaseVolumeData(sources,status,screen=null) {
   const {publicTencentHistory,publicSinaHistory,readSinaFunds}=sources;
   const providers={...sources,
     async readSinaFunds(...args) {
@@ -30,22 +30,32 @@ function createBaseVolumeData(sources,status) {
 
   async function history(q,cal,signal) {
     if (histories.has(q.symbol)) return;
-    let bars;
-    try {
+    async function sina() {
       const rows=await publicSinaHistory(q.symbol,36,signal);
-      bars=parse(rows.map(b=>({d:b.day,o:+b.open,c:+b.close,h:+b.high,l:+b.low,v:+b.volume/100})),cal.date);
-      if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
-    } catch {
-      signal.throwIfAborted();
+      return rows.map(b=>({d:b.day,o:+b.open,c:+b.close,h:+b.high,l:+b.low,v:+b.volume/100}));
+    }
+    async function tencent() {
       const {rows}=await publicTencentHistory(q.symbol,36,false,signal);
-      bars=parse(rows.map(([d,o,c,h,l,v])=>({d,o:+o,c:+c,h:+h,l:+l,v:+v/q.divisor})),cal.date);
+      return rows.map(([d,o,c,h,l,v,event])=>({d,o:+o,c:+c,h:+h,l:+l,v:+v/q.divisor,
+        event:event?.cqr===d?event:null}));
+    }
+    async function load(provider) {
+      const bars=parse(await provider(),cal.date);
+      if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
+      return bars;
+    }
+    // Tencent includes ex-date metadata. Keep Sina first for the base-volume screen.
+    let bars;
+    try {bars=await load(screen?tencent:sina);}
+    catch {
+      signal.throwIfAborted();
+      bars=await load(screen?sina:tencent);
     }
     signal.throwIfAborted();
-    if (bars.at(-1).d!==cal.prior.at(-1) || Math.abs(bars.at(-1).c-q.previous)>.005) throw new Error('昨收异常');
     histories.set(q.symbol,bars);
   }
 
-  function evaluate(snapshot,options) {
+  function evaluate(snapshot,options={}) {
     const rows=[], misses=[];
     let failed=0, short=0;
     for (const q of snapshot.ready) {
@@ -54,16 +64,22 @@ function createBaseVolumeData(sources,status) {
       if (!past || Math.abs(past.at(-1).c-q.previous)>.005) {
         failed++;
         reason='日线缺失或与昨收不一致';
-      } else if (past.length<options.min+2) {
+      } else if (past.length<(screen?20:options.min+2)) {
         short++;
-        reason='历史不足';
+        reason=screen?'不足 20 个历史交易日':'历史不足';
       } else {
         const bars=[...past,quoteBar(q)];
-        const h=baseVolumeRules.analyze(q.symbol.slice(2),bars,{...options,closed:snapshot.closed});
-        if (!h.reason) {
-          const am=time(q)<='11:30:00'?q.volume:morning.get(q.symbol);
-          rows.push({q,bars,h,am,flags:baseVolumeRules.flags(h,snapshot.market,am)});
-        } else reason=h.reason;
+        if (screen) {
+          const h=screen.analyze(q.symbol.slice(2),bars,snapshot.prior,snapshot.tail);
+          if (!h.reason) rows.push({q,bars,h});
+          else reason=h.reason;
+        } else {
+          const h=baseVolumeRules.analyze(q.symbol.slice(2),bars,{...options,closed:snapshot.closed});
+          if (!h.reason) {
+            const am=time(q)<='11:30:00'?q.volume:morning.get(q.symbol);
+            rows.push({q,bars,h,am,flags:baseVolumeRules.flags(h,snapshot.market,am)});
+          } else reason=h.reason;
+        }
       }
       if (reason && snapshot.custom) misses.push({q,reason});
     }
@@ -84,7 +100,7 @@ function createBaseVolumeData(sources,status) {
     },'复核上午成交量');
   }
 
-  async function scan(codes,signal,update) {
+  async function scan(codes,signal,update,tail=true) {
     let cal=await calendar(signal);
     signal.throwIfAborted();
     if (cal.date!==session) {
@@ -92,17 +108,21 @@ function createBaseVolumeData(sources,status) {
       histories.clear();
       morning.clear();
     }
-    const symbols=codes.length?codes.map(ticker):await universe(cal.date,signal);
+    const directory=codes.length?codes.map(ticker):await universe(cal.date,signal);
+    const symbols=screen?directory.filter(screen.accepts):directory;
     signal.throwIfAborted();
     const start=Date.now();
     async function snapshot() {
       const {usable:raw,counts}=await quotes(symbols,cal,signal);
-      const usable=raw.map(q=>{
+      const normalized=raw.map(q=>{
         const divisor=baseVolumeRules.quoteDivisor(q);
         return {...q,divisor,volume:q.volume/divisor};
       });
       signal.throwIfAborted();
-      return {...cal,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
+      // Screen cheap quote criteria first. Custom lookups retain individual rejection reasons.
+      const usable=screen && !codes.length
+        ?normalized.filter(q=>screen.eligible(q,quoteBar(q),tail)):normalized;
+      return {...cal,tail,filtered:normalized.length-usable.length,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
         usable,counts,ready:[],done:false};
     }
     let s=await snapshot(), streak=0;
@@ -130,7 +150,7 @@ function createBaseVolumeData(sources,status) {
       await parallel(s.usable,4,signal,process,'更新行情');
     }
     update(s);
-    await checkMorning(s,signal);
+    if (!screen) await checkMorning(s,signal);
     signal.throwIfAborted();
     s.done=true;
     update(s);
