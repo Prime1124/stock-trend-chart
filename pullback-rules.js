@@ -48,6 +48,42 @@ const pullbackRules = (() => {
     if (!model) return {reason:'成交量为涨停日的 '+ratio.toFixed(3)+'%，超出 70% 至 200% 范围'};
     return {anchor,days,t,y,hits,model,ratio};
   }
-  return {reference,accepts,tails,labels,bucket,eligible,analyze};
+  // The observation period starts after the signal and ends on a completed session.
+  function quiet(code,bars,calendar,tracking=false) {
+    const end=bars.length-1;
+    const miss=reason=>({reason});
+    const gap=()=>({reason:'观察区间有停牌、缺失日线或日期不一致',incomplete:true});
+    if (calendar.length<14 || end<1 || bars[end].d!==calendar.at(-1)) return gap();
+    let days=13;
+    if (tracking) {
+      for (days=1;days<=12;days++) {
+        const b=bars[end-days];
+        if (!b || b.d!==calendar.at(-1-days)) return gap();
+        if (tails(b).length) break;
+      }
+      if (days>12) return miss('此前 1 至 12 个交易日未出现 .22');
+    }
+    const i=end-days;
+    if (i<20) return {reason:'信号日前不足 20 个交易日',short:true};
+    const anchor=bars[i];
+    if (anchor.d!==calendar.at(-1-days)) return gap();
+    const hits=tails(anchor);
+    if (!hits.length) return miss(anchor.d+' 的开、高、低、收均未出现 .22');
+    let peak=-Infinity,peakDay;
+    for (let j=i+1;j<=end;j++) {
+      const b=bars[j];
+      if (b.d!==calendar.at(j-end-1)) return gap();
+      const ref=b.reference??reference(bars[j-1].c,b.event);
+      if (!(ref>0)) return {reason:b.d+' 除权参考价待核实',incomplete:true};
+      const limit=sealed(bars,j,code,ref);
+      const body=fen(b.c)*100>=fen(b.o)*105;
+      if (limit || body) return miss(anchor.d+' 出现 .22，'+b.d+' 出现'+
+        (limit && body?'收盘涨停和大阳线':limit?'收盘涨停':'大阳线'));
+      const gain=100*(fen(b.c)-fen(b.o))/fen(b.o);
+      if (gain>peak) {peak=gain;peakDay=b.d;}
+    }
+    return {days,anchor,hits,first:bars[i+1].d,last:bars[end].d,peak,peakDay};
+  }
+  return {quiet,reference,accepts,tails,labels,bucket,eligible,analyze};
 })();
 if (typeof module!=='undefined') module.exports=pullbackRules;

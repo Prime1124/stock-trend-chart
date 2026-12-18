@@ -19,6 +19,19 @@ function createPullbackScreen(sources) {
   let active=false,task,lastCheck=0,snapshot,shown=[];
   let stage=models.includes(query.get('model'))?query.get('model'):'all';
 
+  let watch=query.get('mode')==='quiet', limit=50;
+  if (query.get('window')==='tracking') el('Window').value='tracking';
+  const tracking=()=>watch && el('Window').value==='tracking';
+  const title=el('Title').textContent, intro=el('Intro').textContent;
+  function setMode() {
+    el('Tail').hidden=el('Tabs').hidden=el('Past').hidden=watch;
+    el('Window').hidden=el('WatchHelp').hidden=el('WatchSummary').hidden=!watch;
+    for (const button of el('Modes').children)
+      button.setAttribute('aria-pressed',String(watch===(button.value==='quiet')));
+    el('Title').textContent=watch?'.22 尾数观察':title;
+    el('Intro').textContent=watch?'从 .22 出现的次日起，逐日排除实体涨幅 ≥ 5% 或收盘涨停的股票。仅统计已收盘的交易日，独立于 I4–I6。':intro;
+    el('Meter').setAttribute('aria-label',watch?'.22 观察扫描进度':'回踩扫描进度');
+  }
   // Fixed historical cohorts. Live stock filters never change their sample sizes.
   const history={
     '22':[[2054,961,962,928],[1368,653,628,629],[428,194,205,198]],
@@ -50,35 +63,53 @@ function createPullbackScreen(sources) {
       metric('涨停日量',vol(anchor.v))+metric('今日量',vol(t.v))+metric('距最低价',fmt(t.c-anchor.l)+' 元')+'</div></div>';
   }
 
+  function quietCard({q,h}) {
+    const metric=(label,value)=>'<span>'+label+'<b>'+value+'</b></span>';
+    const peak=h.peak<5 && +fmt(h.peak)>=5?'&lt; 5.00%':fmt(h.peak)+'%';
+    return '<div class="pb-hit" data-model="'+(h.days===13?'quiet':'tracking')+'"><div>'+
+      stockButton(q.symbol,q.name)+'　<small>'+q.symbol.slice(2)+'</small>'+
+      '<p class="'+tone(q.changePercent)+'">'+fmt(q.price)+'　'+pct(q.changePercent)+'</p><small>报价 '+time(q)+'</small></div>'+
+      '<div><strong>'+h.days+' / 13 日</strong><p>'+h.anchor.d+' 信号</p><small>'+h.hits.join(' · ')+'</small></div>'+
+      '<div class="pb-nums">'+metric('观察首日',h.first)+metric('观察截至',h.last)+metric('最大实体涨幅',peak)+metric('对应日期',h.peakDay)+'</div></div>';
+  }
   function render() {
     const s=snapshot;
-    const {rows,misses,failed,short}=s?evaluate(s):{rows:[],misses:[]};
+    const {rows,misses,failed,short}=s?evaluate(s,{tracking:tracking()}):{rows:[],misses:[]};
     for (const b of el('Tabs').children) {
       b.setAttribute('aria-pressed',String(b.value===stage));
       b.querySelector('b').textContent=s?rows.filter(r=>b.value==='all'||r.h.model===b.value).length:'—';
     }
     for (const tr of el('History').tBodies[0].rows) tr.classList.toggle('pb-selected',tr.dataset.model===stage);
-    shown=rows.filter(r=>stage==='all'||r.h.model===stage);
+    shown=watch?rows:rows.filter(r=>stage==='all'||r.h.model===stage);
     el('Export').disabled=!s?.done||!!task||!shown.length;
     const box=el('Results');
+    el('More').hidden=!watch || shown.length<=limit;
+    if (watch) {
+      const end=s?.indexBars.at(s.closed?-1:-2)?.d;
+      const anchor=s?.indexBars.at(s.closed?-14:-15)?.d;
+      el('WatchSummary').innerHTML=s?'<b>'+shown.length+' 只</b><span>'+
+        (tracking()?'观察中 · 1–12 日':'信号日 '+esc(anchor||'—')+' · 已满 13 日')+'</span><span>截至 '+esc(end||'—')+' 收盘</span>':
+        '首次全市场扫描需逐只加载日线，结果将分批显示。';
+    }
     if (!s) {
-      el('Coverage').textContent='输入代码可核对指定股票。不限尾数扫描需要加载更多日线。';
+      el('Coverage').textContent=watch?'可输入股票代码单独核对。':'输入代码可核对指定股票。不限尾数扫描需要加载更多日线。';
       box.textContent='';
       return;
     }
     const {excluded,missing,late}=s.counts;
-    el('Coverage').textContent=s.date+(s.closed?' 收盘快照':' 盘中试算，待收盘确认')+' · '+(s.custom?'指定股票':'沪深 A 股')+
+    el('Coverage').textContent=s.date+(s.closed?' 收盘快照':watch?' 盘中报价':' 盘中试算，待收盘确认')+' · '+(s.custom?'指定股票':'沪深 A 股')+
       ' '+s.total+' · 初筛排除 '+s.filtered+' · 已核对 '+(s.ready.length-failed-short)+' · 日线缺失 '+failed+
       ' · 历史不足 '+short+' · 报价缺失或延迟 '+(missing+late)+' · 排除 '+excluded;
-    const reasons=stage==='all'?misses.map(({q,reason})=>'<p class="pb-miss">'+stockButton(q.symbol,q.name)+
+    const reasons=watch || stage==='all'?misses.map(({q,reason})=>'<p class="pb-miss">'+stockButton(q.symbol,q.name)+
       ' '+q.symbol.slice(2)+'　'+esc(reason)+'</p>').join(''):'';
-    const msg=!s.done?(task?'正在核对日线…':'扫描未完成。'):stage!=='all'?'当前模型暂无匹配，可切换至全部。':
+    const msg=!s.done?(task?'正在核对日线…':'扫描未完成。'):watch?'已核对的股票中暂无符合该观察期的标的。':stage!=='all'?'当前模型暂无匹配，可切换至全部。':
       tail()?'暂无符合 .22 条件的股票，可切换至不限尾数查看其他回踩。':'已核对股票中暂无符合条件的回踩。';
-    box.innerHTML=shown.map(card).join('')+reasons+(!shown.length&&!reasons?'<p class="pb-miss">'+msg+'</p>':'');
+    box.innerHTML=(watch?shown.slice(0,limit).map(quietCard):shown.map(card)).join('')+reasons+(!shown.length&&!reasons?'<p class="pb-miss">'+msg+'</p>':'');
   }
-  function pause() {
+  function pause(clear=false) {
     task?.abort();
     task=null;
+    if (clear) snapshot=null;
     if (snapshot) snapshot.done=false;
     el('Meter').hidden=el('Stop').hidden=true;
     status('已暂停 · 下方仅保留已核对结果');
@@ -101,15 +132,15 @@ function createPullbackScreen(sources) {
         meter.value=result.ready.length;
         meter.hidden=false;
         render();
-      },tail());
+      },tail(),watch);
       run.signal.throwIfAborted();
-      const report=evaluate(s);
+      const report=evaluate(s,{tracking:tracking()});
       const issues=[];
       if (s.counts.missing+s.counts.late+report.failed>0) issues.push('部分覆盖，缺失数据未参与判断');
       if (s.counts.excluded && s.custom) issues.push('已排除 ST、退市整理或无成交股票');
       if (s.date!==stockClock().slice(0,10)) issues.push('显示最近可用交易日');
       el('Issue').textContent=issues.join(' · ');
-      status('已完成 · '+(s.closed?'收盘快照':'盘中试算')+' · 指数时间 '+stockClock(s.indexAt).slice(11,19)+' 北京时间');
+      status('已完成 · '+(s.closed?'收盘快照':watch?'截至上一交易日收盘':'盘中试算')+' · 指数时间 '+stockClock(s.indexAt).slice(11,19)+' 北京时间');
     } catch (e) {
       if (run.signal.aborted) return;
       run.abort();
@@ -126,11 +157,11 @@ function createPullbackScreen(sources) {
     }
   }
   function start(list,model='all') {
-    pause();
+    pause(true);
     codes=list;
     el('Codes').value=codes.join(',');
-    snapshot=null;
     stage=model;
+    limit=50;
     render();
     refresh();
   }
@@ -143,6 +174,15 @@ function createPullbackScreen(sources) {
     }
     start(list);
   };
+  el('Modes').onclick=e=>{
+    const btn=e.target.closest('button');
+    if (!btn || (btn.value==='quiet')===watch) return;
+    watch=btn.value==='quiet';
+    setMode();
+    start(codes,stage);
+  };
+  el('Window').onchange=()=>{limit=50;render();};
+  el('More').onclick=()=>{limit+=50;render();};
   el('Tail').onchange=()=>{
     renderHistory();
     start(codes,stage);
@@ -151,8 +191,13 @@ function createPullbackScreen(sources) {
   el('Stop').onclick=()=>{el('Auto').checked=false;pause();};
   el('Copy').onclick=async()=>{
     const url=new URL('?view=pullback',location.href);
-    if (!tail()) url.searchParams.set('tail','any');
-    if (stage!=='all') url.searchParams.set('model',stage);
+    if (watch) {
+      url.searchParams.set('mode','quiet');
+      if (tracking()) url.searchParams.set('window','tracking');
+    } else {
+      if (!tail()) url.searchParams.set('tail','any');
+      if (stage!=='all') url.searchParams.set('model',stage);
+    }
     if (codes.length) url.searchParams.set('codes',codes.join(','));
     try {
       await navigator.clipboard.writeText(url.href);
@@ -162,13 +207,17 @@ function createPullbackScreen(sources) {
   };
   el('Export').onclick=()=>{
     if (task || !snapshot?.done || !shown.length) return;
-    const lines=[['交易日','时间','状态','代码','名称','模型','尾数命中','现价','昨收','涨停日','间隔天数','涨停价','涨停日最低','涨停日量(手)','今日量(手)','今日量占比(%)']];
-    for (const {q,h} of shown) lines.push([snapshot.date,time(q),snapshot.closed?'收盘':'盘中试算',q.symbol.slice(2),q.name,
+    const lines=watch?[['代码','名称','信号日','尾数命中','观察首日','观察截至','已观察交易日','最大实体涨幅(%)','最大实体日期','报价日','报价时间','现价']]:[['交易日','时间','状态','代码','名称','模型','尾数命中','现价','昨收','涨停日','间隔天数','涨停价','涨停日最低','涨停日量(手)','今日量(手)','今日量占比(%)']];
+    for (const {q,h} of shown) {
+      if (watch) lines.push([q.symbol.slice(2),q.name,h.anchor.d,h.hits.join(' '),h.first,h.last,h.days,
+        h.peak.toFixed(5),h.peakDay,snapshot.date,time(q),q.price]);
+      else lines.push([snapshot.date,time(q),snapshot.closed?'收盘':'盘中试算',q.symbol.slice(2),q.name,
       h.model,h.hits.join(' '),h.t.c,h.y.c,h.anchor.d,h.days,h.anchor.c,h.anchor.l,h.anchor.v,h.t.v,h.ratio.toFixed(4)]);
+    }
     const cell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-    link.download='涨停回踩-'+snapshot.date+'.csv';
+    link.download=(watch?(tracking()?'尾数22-观察中-':'尾数22-满13日-'):'涨停回踩-')+snapshot.date+'.csv';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),2000);
   };
@@ -186,6 +235,7 @@ function createPullbackScreen(sources) {
   return {
     open() {
       active=true;
+      setMode();
       renderHistory();
       document.querySelector('[data-open-view="pullback"]').scrollIntoView({block:'nearest',inline:'nearest'});
       render();

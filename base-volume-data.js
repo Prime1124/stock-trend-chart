@@ -56,6 +56,8 @@ function createBaseVolumeData(sources,status,screen=null) {
   }
 
   function evaluate(snapshot,options={}) {
+    const dates=snapshot.watch?snapshot.indexBars.map(b=>b.d).slice(-15):null;
+    if (dates && !snapshot.closed) dates.pop();
     const rows=[], misses=[];
     let failed=0, short=0;
     for (const q of snapshot.ready) {
@@ -69,7 +71,15 @@ function createBaseVolumeData(sources,status,screen=null) {
         reason=screen?'不足 20 个历史交易日':'历史不足';
       } else {
         const bars=[...past,quoteBar(q)];
-        if (screen) {
+        if (snapshot.watch) {
+          const last=bars.at(-1);
+          last.reference=q.previous;
+          const h=screen.quiet(q.symbol.slice(2),snapshot.closed?bars:past,dates,options.tracking);
+          if (h.incomplete) failed++;
+          if (h.short) short++;
+          if (!h.reason) rows.push({q,h});
+          else reason=h.reason;
+        } else if (screen) {
           const h=screen.analyze(q.symbol.slice(2),bars,snapshot.prior,snapshot.tail);
           if (!h.reason) rows.push({q,bars,h});
           else reason=h.reason;
@@ -83,7 +93,8 @@ function createBaseVolumeData(sources,status,screen=null) {
       }
       if (reason && snapshot.custom) misses.push({q,reason});
     }
-    rows.sort((a,b)=>b.h.ratio-a.h.ratio || a.q.symbol.localeCompare(b.q.symbol));
+    rows.sort((a,b)=>(snapshot.watch?b.h.days-a.h.days:b.h.ratio-a.h.ratio) ||
+      a.q.symbol.localeCompare(b.q.symbol));
     return {rows,misses,failed,short};
   }
   async function checkMorning(snapshot,signal) {
@@ -100,7 +111,7 @@ function createBaseVolumeData(sources,status,screen=null) {
     },'复核上午成交量');
   }
 
-  async function scan(codes,signal,update,tail=true) {
+  async function scan(codes,signal,update,tail=true,watch=false) {
     let cal=await calendar(signal);
     signal.throwIfAborted();
     if (cal.date!==session) {
@@ -120,9 +131,9 @@ function createBaseVolumeData(sources,status,screen=null) {
       });
       signal.throwIfAborted();
       // Screen cheap quote criteria first. Custom lookups retain individual rejection reasons.
-      const usable=screen && !codes.length
+      const usable=screen && !watch && !codes.length
         ?normalized.filter(q=>screen.eligible(q,quoteBar(q),tail)):normalized;
-      return {...cal,tail,filtered:normalized.length-usable.length,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
+      return {...cal,tail,watch,filtered:normalized.length-usable.length,total:symbols.length,custom:!!codes.length,market:baseVolumeRules.market(cal.indexBars),
         usable,counts,ready:[],done:false};
     }
     let s=await snapshot(), streak=0;
@@ -136,7 +147,7 @@ function createBaseVolumeData(sources,status,screen=null) {
       if (progressive && s.ready.length%100===0) update(s);
       if (streak>=30) throw new Error('连续 30 只日线缺失，已暂停，请稍后重试');
     }
-    await parallel(s.usable,7,signal,process,'核对涨停与成交量');
+    await parallel(s.usable,7,signal,process,watch?'核对 .22 及后续日线':'核对涨停与成交量');
     const retry=s.ready.filter(q=>!histories.has(q.symbol));
     if (retry.length && retry.length<=30) await parallel(retry,3,signal,async q=>{
       try {await history(q,cal,signal);} catch {signal.throwIfAborted();}

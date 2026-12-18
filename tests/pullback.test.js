@@ -66,3 +66,90 @@ test('Use the ex-rights reference on the anchor, and never look back across a la
   bars.at(-3).event={FHcontent:'10派1元'};
   assert.match(check(bars).reason,/除权/);
 });
+
+function quietSeries() {
+  const bars=Array.from({length:34},(_,i)=>({
+    d:new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10),
+    o:10,c:10,h:10.3,l:9.9,v:100
+  }));
+  bars[20].h=10.22;
+  return bars;
+}
+const quiet=(bars,tracking=false,code='000001',days=bars.map(b=>b.d))=>
+  require('../pullback-rules.js').quiet(code,bars,days,tracking);
+
+test('Quiet .22 checks exactly the next 13 sessions. Ignore the signal candle and later repeated tails',()=>{
+  const bars=quietSeries();
+  Object.assign(bars[20],{o:10.22,h:11,c:11});
+  bars[27].l=9.22;
+  assert.deepEqual(quiet(bars).hits,['开 10.22']);
+  assert.equal(quiet(bars).first,bars[21].d);
+  assert.equal(quiet(bars).last,bars[33].d);
+  assert.equal(quiet(bars,true).days,6);
+  assert.equal(quiet(bars.slice(0,-1)).short,true);
+  assert.ok(quiet([...bars,{...bars[33],d:'2026-02-04'}]).reason);
+});
+test('Either a 5% body or a sealed limit on any day, including day 1 or 13, excludes the stock',()=>{
+  for (let k=21;k<=33;k++) {
+    const bars=quietSeries();
+    Object.assign(bars[k],{o:10,h:10.5,c:10.5});
+    assert.match(quiet(bars).reason,/大阳线/);
+    Object.assign(bars[k],{o:11,h:11,c:11,l:11});
+    assert.match(quiet(bars).reason,/涨停/);
+    assert.ok(!quiet(bars,false,'688001').reason);
+    Object.assign(bars[k],{o:12,h:12,c:12,l:12});
+    assert.match(quiet(bars,false,'300001').reason,/涨停/);
+  }
+  const bars=quietSeries();
+  Object.assign(bars.at(-1),{h:11,c:10.49});
+  assert.equal(quiet(bars).peak,4.9);
+});
+test('Suspensions and unknown references never qualify. Use ex-date price for sealed limits',()=>{
+  const bars=quietSeries();
+  const days=bars.map(b=>b.d);
+  assert.equal(quiet(bars.filter((_,i)=>i!==25),false,'600100',days).short,true);
+  bars[28].d=bars[27].d;
+  assert.equal(quiet(bars,false,'600100',days).incomplete,true);
+  bars[28].d=days[28];
+  bars[28].event={FHcontent:'配股'};
+  assert.equal(quiet(bars).incomplete,true);
+  Object.assign(bars[28],{event:{FHcontent:'10派5元'},o:10.45,c:10.45,h:10.45});
+  assert.match(quiet(bars).reason,/涨停/);
+});
+test('Tracking needs at least one completed date, does not reuse a 13-day signal',()=>{
+  const bars=quietSeries();
+  bars[33].c=10.22;
+  assert.ok(quiet(bars,true).reason);
+  bars[32].o=10.22;
+  assert.equal(quiet(bars,true).days,1);
+  Object.assign(bars[33],{o:10,c:10.5,h:10.5});
+  assert.match(quiet(bars,true).reason,/大阳线/);
+});
+
+test('Intraday quotes cannot complete or invalidate yesterday’s 13-session observation',async()=>{
+  const fs=require('node:fs');
+  const vm=require('node:vm');
+  const dataScript=fs.readFileSync(require.resolve('../base-volume-data.js'),'utf8');
+  const bars=quietSeries();
+  const q={symbol:'0.000001',name:'样本',price:11,previous:10,volume:100};
+  let closed=false;
+  const indexBars=bars.map(b=>({d:b.d,c:10})).concat({d:'2026-02-04',c:11});
+  const env={
+    baseVolumeRules:require('../base-volume-rules.js'),
+    patternRules:{valid:()=>true},
+    createPatternData:()=>({
+      parallel:async (items,n,signal,fn)=>{for (const x of items) await fn(x);},
+      calendar:async()=>({date:indexBars.at(-1).d,prior:bars.map(b=>b.d).slice(-10),closed,indexBars}),
+      universe:async()=>[q.symbol],quotes:async()=>({usable:[q],counts:{}}),
+      quoteBar:()=>({d:indexBars.at(-1).d,o:10,c:11,h:11,l:10,v:100})
+    })
+  };
+  vm.runInNewContext(dataScript,env);
+  const api=env.createBaseVolumeData({
+    publicTencentHistory:async()=>({rows:bars.map(b=>[b.d,b.o,b.c,b.h,b.l,b.v])})
+  },()=>{},require('../pullback-rules.js'));
+  const run=async()=>api.evaluate(await api.scan([],new AbortController().signal,()=>{},true,true));
+  assert.equal((await run()).rows[0].h.last,bars.at(-1).d);
+  closed=true;
+  assert.equal((await run()).rows.length,0);
+});

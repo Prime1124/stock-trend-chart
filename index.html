@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./probe-screen.css?v=1">
 <link rel="stylesheet" href="./wave-screen.css?v=1">
 <link rel="stylesheet" href="./base-volume.css?v=1">
-<link rel="stylesheet" href="./pullback.css?v=1">
+<link rel="stylesheet" href="./pullback.css?v=2">
 <style>
 :root{color-scheme:dark;--bg:#0a101a;--panel:#111a27;--border:#273348;--text:#e9eef8;--muted:#a1b0c5;--faint:#8191ab;--accent:#8eb5ff;--up:#ff747b;--down:#49d9ae;--red:#ffa281;--channel:#70b6ff;--rise:#61d9c2;--support:#f4ca78;--pressure:#b8a0fa;--box:#8eaddc}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
@@ -514,7 +514,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
   <section id="marketPullback" class="dash-view" aria-labelledby="pbTitle" hidden>
     <div class="dash-heading">
       <div><h2 id="pbTitle">涨停回踩 · I4 / I5 / I6</h2>
-        <p class="dash-muted">近 10 个交易日曾封板，今日低于昨收和最近涨停价，且守住涨停日最低价。按今日成交量占涨停日成交量的比例分组。</p>
+        <p id="pbIntro" class="dash-muted">近 10 个交易日曾封板，今日低于昨收和最近涨停价，且守住涨停日最低价。按今日成交量占涨停日成交量的比例分组。</p>
       </div>
       <div class="dash-actions">
         <label><input id="pbAuto" type="checkbox" checked> 盘中自动刷新</label>
@@ -523,7 +523,15 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       </div>
     </div>
     <article class="dash-card">
+      <div id="pbModes" role="group" aria-label="筛选方式">
+        <button type="button" value="pullback" aria-pressed="true">I4–I6 涨停回踩</button>
+        <button type="button" value="quiet" aria-pressed="false">.22 后无大阳、无涨停</button>
+      </div>
       <form class="dash-actions" id="pbScope">
+        <select id="pbWindow" aria-label="观察期" hidden>
+          <option value="complete">已满 13 个交易日</option>
+          <option value="tracking">观察中 · 1–12 个交易日</option>
+        </select>
         <select id="pbTail" aria-label="价格尾数">
           <option value="22">开高低收任一尾数 .22</option>
           <option value="any">不限尾数</option>
@@ -537,10 +545,17 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <progress id="pbMeter" aria-label="回踩扫描进度" hidden></progress>
       <div id="pbIssue" role="alert"></div>
       <div id="pbTabs" role="group" aria-label="选择成交量分组"></div>
+      <div id="pbWatchSummary" hidden></div>
       <div id="pbCoverage" class="dash-muted"></div>
       <div id="pbResults" data-adjustment="0"></div>
+      <button type="button" class="dash-button" id="pbMore" hidden>显示更多</button>
+      <details id="pbWatchHelp" hidden><summary>查看 .22 观察规则</summary>
+        <p>沪深 A 股任一不复权开、高、低、收价格以 .22 结尾即为信号。信号日不计入观察期，不要求符合 I4–I6。观察期内任一天收盘比开盘高至少 5%，或收盘封住涨停，均排除。盘中触板后打开且未收出大阳线的仍可入选。</p>
+        <p>已满 13 日仅显示最近一个收盘日刚满 13 个交易日的信号。中途再次出现 .22 不会重置这段观察期。观察中按此前 1–12 个交易日内最近一次 .22 统计，每只股票只显示一次。两组独立计算。</p>
+        <p>盘中统计截至上一交易日收盘，现价随报价变化。按主板 10%、创业板和科创板 20% 核算常规涨停价。排除当前 ST、退市整理、无成交、信号日前不足 20 个交易日及窗口缺失日线的股票。历史风险警示变化、特殊涨幅限制、除权数据缺失和行情延迟可能造成偏差。</p>
+      </details>
     </article>
-    <article class="dash-card">
+    <article id="pbPast" class="dash-card">
       <div class="dash-card-head"><h3>历史上涨概率</h3><span class="dash-muted" id="pbHistoryScope"></span></div>
       <table id="pbHistory"><thead><tr><th>模型</th><th>样本</th><th>5 天</th><th>8 天</th><th>13 天</th></tr></thead><tbody></tbody></table>
       <p class="dash-note">2011-01-04 至 2026-11-23 的沪深 A 股信号。次日开盘买入，买入日计第 1 天，比较到期复权收盘价与买入价。剔除开盘涨停及数据不完整的样本，未计成本。历史结果不代表个股未来表现。</p>
@@ -3075,10 +3090,10 @@ document.addEventListener('market-stock-loaded', () => {
 <script src="./pattern-rules.js?v=1"></script>
 <script src="./pattern-screen.js?v=3"></script>
 <script src="./base-volume-rules.js?v=3"></script>
-<script src="./base-volume-data.js?v=3"></script>
+<script src="./base-volume-data.js?v=4"></script>
 <script src="./base-volume.js?v=1"></script>
-<script src="./pullback-rules.js?v=1"></script>
-<script src="./pullback.js?v=1"></script>
+<script src="./pullback-rules.js?v=2"></script>
+<script src="./pullback.js?v=2"></script>
 <script src="./wave-rules.js?v=1"></script>
 <script src="./wave-history.js?v=1"></script>
 <script src="./wave-screen.js?v=1"></script>
