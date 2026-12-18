@@ -11,17 +11,17 @@ function fixture(days=4) {
   for (let i=0;i<days-2;i++) add(11.3,200,11);
   add(11.2,70);
   add(11.3,80);
-  add(11.15,160,11,11.4);
+  s.at(-1).o=11.35;
+  add(11.38,160,11,11.4);
+  s.at(-1).o=11.28;
   return s;
 }
 const check=(s,options)=>analyze('002396',s,options);
 
-test('The reference is the pre-limit session. Rising shrink volumes and a red trigger candle are allowed.',()=>{
+test('The reference is the pre-limit session. Rising shrink volumes are allowed with bullish engulfing.',()=>{
   const a=fixture();
-  a.at(-1).o=11.3;
   const r=check(a);
   assert.deepEqual([r.price,r.days,r.base.v,r.y.v,r.p.v,r.ratio,r.stage],[11,4,100,80,70,2,3]);
-  assert.equal(flags(r,true,null).green,false);
   assert.equal(flags(r,true,null).descending,false);
   for(const i of [-2,-3]) {
     const b=fixture();
@@ -91,4 +91,34 @@ test('STAR quotes, main board quotes and either minute source convert to lots ex
   assert.equal(morningLots(points,240),120);
   assert.equal(morningLots(points.slice(0,119),240),null);
   assert.equal(morningLots(points,100),null);
+});
+
+test('All volume tiers require bullish engulfing, even with reset or relaxed support',()=>{
+  for (const v of [70,120,144,160,300]) {
+    for (const [yo,yc,to,tc] of [
+      [11.2,11.3,11.2,11.4],  // yesterday bullish
+      [11.3,11.3,11.2,11.4],  // yesterday doji
+      [11.35,11.3,11.31,11.4], // lower edge missed by a cent
+      [11.35,11.3,11.3,11.34], // upper edge missed by a cent
+      [11.35,11.3,11.3,11.3], // today doji
+      [11.35,11.3,11.3,11.2] // today bearish
+    ]) {
+      const a=fixture();
+      Object.assign(a.at(-2),{o:yo,c:yc});
+      Object.assign(a.at(-1),{o:to,c:tc,v});
+      for (const support of ['low','close','recover']) {
+        assert.match(check(a,{support}).reason,/阳包阴/);
+      }
+    }
+  }
+});
+test('Bodies can share both edges without engulfing either wick. Recheck the live price at close.',()=>{
+  const a=fixture();
+  Object.assign(a.at(-2),{h:11.6,l:11.05});
+  Object.assign(a.at(-1),{o:11.3,c:11.35,l:11.25,h:11.4});
+  assert.equal(check(a,{closed:false}).stage,3);
+  assert.equal(check(a).stage,3);
+  a.at(-1).c=11.34;
+  assert.match(check(a,{closed:false}).reason,/暂未形成阳包阴/);
+  assert.match(check(a).reason,/未形成阳包阴/);
 });

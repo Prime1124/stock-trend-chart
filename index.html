@@ -461,7 +461,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
   </section>
   <section id="marketBaseVolume" class="dash-view" aria-labelledby="bvTitle" hidden>
     <div class="dash-heading">
-      <div><h2 id="bvTitle">涨停基准量</h2><p class="dash-muted">涨停后守住涨停价，连续两天缩量，再跟踪今日成交量相对昨量的变化。</p></div>
+      <div><h2 id="bvTitle">涨停基准量</h2><p class="dash-muted">涨停后守住支撑，连续两天缩量，今日阳包阴。按今日成交量相对昨量的倍数分组。</p></div>
       <div class="dash-actions">
         <label><input id="bvAuto" type="checkbox" checked> 盘中自动刷新</label>
         <button type="button" class="dash-button" id="bvCopy">复制网址</button>
@@ -481,7 +481,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
           </select>
         </label>
         <label>整理天数 <select id="bvMin" aria-label="最少整理天数"></select> 至 <select id="bvMax" aria-label="最多整理天数"></select> 天</label>
-        <span class="dash-muted">基准量取涨停前一日，今日量达到昨量的 2 倍触发。</span>
+        <span class="dash-muted">基准量取涨停前一日。所有阶段均须阳包阴，今日量达到昨量的 2 倍触发倍量信号。</span>
       </div>
       <details id="bvExtra">
         <summary>可选增强条件 <span id="bvSelected"></span></summary>
@@ -506,7 +506,8 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         <summary>查看判定方法与数据说明</summary>
         <p>取今天之前最近一次收盘封涨停的日线。按前收盘及主板 10%、创业板和科创板 20%、北交所 30% 的常规涨幅限制，用分取整核算，并跳过上市初期无涨跌幅限制的交易日。剔除当前 ST、退市整理及无成交股票。</p>
         <p>整理期从涨停次日到昨天，不含涨停日和今天。支撑要求覆盖整理期和今天，价格相等视为守住。收盘模式在盘中用最新价试算，最终以收盘价为准。</p>
-        <p>前天、昨天的成交量必须分别严格低于涨停前一天的成交量，无需连续递减。今日累计量除以昨日全天量，按达到的最高阶段归类。仅比较成交量，不要求阳包阴。</p>
+        <p>前天、昨天的成交量必须分别严格低于涨停前一天的成交量，无需连续递减。今日累计量除以昨日全天量，按达到的最高阶段归类。</p>
+        <p>所有量能阶段均须阳包阴。昨日收盘价低于开盘价，今日开盘价不高于昨收，今日收盘价不低于昨开。只比较实体，允许边界相等，不要求覆盖影线。盘中用最新价试算，收盘后确认。</p>
         <p>新浪和腾讯提供不复权日线、目录及行情，上午量取自分时数据。除权除息、停牌、特殊涨跌幅及接口延迟可能影响判断。仅供观察，不执行交易。</p>
       </details>
     </article>
@@ -3089,9 +3090,9 @@ document.addEventListener('market-stock-loaded', () => {
 </aside>
 <script src="./pattern-rules.js?v=1"></script>
 <script src="./pattern-screen.js?v=3"></script>
-<script src="./base-volume-rules.js?v=3"></script>
+<script src="./base-volume-rules.js?v=4"></script>
 <script src="./base-volume-data.js?v=4"></script>
-<script src="./base-volume.js?v=1"></script>
+<script src="./base-volume.js?v=2"></script>
 <script src="./pullback-rules.js?v=2"></script>
 <script src="./pullback.js?v=2"></script>
 <script src="./wave-rules.js?v=1"></script>

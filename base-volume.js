@@ -88,7 +88,9 @@ function createBaseVolumeScreen(sources) {
       '<small>'+h.anchor.d+' 涨停 · 整理 '+h.days+' 天</small><p>涨停价 <b>'+fmt(h.price)+'</b>　昨低 <b>'+fmt(h.y.l)+'</b></p></div>'+
       '<div class="bv-metric"><strong>'+h.label+'</strong><p><b>'+esc(ratioText(h.ratio))+'</b> 倍昨量</p>'+
       '<div class="bv-bar"><i style="width:'+Math.min(100,h.ratio*50)+'%"></i></div>'+
-      '<small>'+remaining+'</small></div><div><div class="bv-vols">'+
+      '<small>'+remaining+'</small></div><div>'+
+      '<p><b>'+(snapshot.closed?'收盘阳包阴':'盘中阳包阴，待收盘确认')+'</b>　昨日 '+fmt(h.y.o)+' → '+fmt(h.y.c)+
+      '　今日 '+fmt(h.t.o)+' → '+fmt(h.t.c)+'</p><div class="bv-vols">'+
       number('基准',h.base)+number('前天',h.p)+number('昨天',h.y)+number('今日',h.t)+'</div>'+
       '<small>昨量占基准 '+fmt(100*h.y.v/h.base.v)+'%　'+morning+'　报价 '+time(q)+'</small>'+chart(row)+'</div></div>';
   }
@@ -220,10 +222,10 @@ function createBaseVolumeScreen(sources) {
   };
   el('Export').onclick=()=>{
     if (task || !snapshot?.done || !shown.length) return;
-    const lines=[['交易日','报价时间','代码','股票','最新价','阶段','涨停日','涨停价','昨日最低价','整理天数','支撑要求','基准日','基准量(手)','前天量(手)','昨量(手)','今日量(手)','今日/昨量','上午量(手)','增强条件']];
+    const lines=[['交易日','报价时间','代码','股票','最新价','阶段','涨停日','涨停价','昨日最低价','整理天数','支撑要求','基准日','基准量(手)','前天量(手)','昨量(手)','今日量(手)','今日/昨量','上午量(手)','增强条件','阳包阴状态','昨开','昨收','今开']];
     for (const {q,h,am} of shown) lines.push([snapshot.date,time(q),q.symbol.slice(2),q.name,q.price,h.label,
       h.anchor.d,h.price,h.y.l,h.days,el('Support').selectedOptions[0].textContent,h.base.d,h.base.v,h.p.v,h.y.v,h.t.v,
-      h.ratio.toFixed(4),am,extras().map(k=>filters[k]).join('、')]);
+      h.ratio.toFixed(4),am,extras().map(k=>filters[k]).join('、'),snapshot.closed?'收盘确认':'盘中试算',h.y.o,h.y.c,h.t.o]);
     const cell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));

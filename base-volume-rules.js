@@ -4,7 +4,7 @@ const baseVolumeRules = (() => {
   const levels=['缩量观察','1.5 倍预警','1.8 倍预警','倍量触发'];
   const filters={
     narrow:'整理振幅 ≤ 12%', descending:'昨量低于前天', deep:'昨量 ≤ 基准量的 70%',
-    green:'今日收阳', gain:'高于昨收', restored:'今日量 ≥ 基准量', morning:'上午已达 2 倍',
+    restored:'今日量 ≥ 基准量', morning:'上午已达 2 倍',
     near:'现价距涨停价 ≤ 5%', index:'上证站上上行 MA20', surge:'涨停日量 ≥ 基准量的 1.5 倍',
     breakout:'突破整理区间最高价'
   };
@@ -49,6 +49,11 @@ const baseVolumeRules = (() => {
     if (breach(t)) return {reason:!closed && support!=='low' && (support==='close' || fen(t.l)*100>=fen(price)*97)
       ?'最新价低于涨停价，待收盘复核':'今日跌破支撑条件，涨停价 '+price.toFixed(2)};
     if (p.v>=base.v || y.v>=base.v) return {reason:'前天、昨天未连续低于 '+base.d+' 的基准量'};
+    // Require body coverage in every volume tier. Wicks are irrelevant.
+    if (fen(y.c)>=fen(y.o)) return {reason:'未形成阳包阴，昨日未收阴'};
+    if (fen(t.o)>fen(y.c)) return {reason:'未形成阳包阴，今开高于昨收 '+y.c.toFixed(2)};
+    if (fen(t.c)<fen(y.o)) return {reason:(closed?'未形成阳包阴，今收':'暂未形成阳包阴，最新价')+
+      '低于昨开 '+y.o.toFixed(2)};
     const ratio=t.v/y.v;
     const stage=ratio>=2?3:ratio>=1.8?2:ratio>=1.5?1:0;
     const high=Math.max(...zone.map(b=>b.h)), low=Math.min(...zone.map(b=>b.l));
@@ -58,7 +63,7 @@ const baseVolumeRules = (() => {
   }
   function flags(h,market,morningVolume) {
     return {narrow:h.high<=h.low*1.12+1e-8,descending:h.y.v<h.p.v,deep:h.y.v*10<=h.base.v*7,
-      green:h.t.c>h.t.o,gain:h.t.c>h.y.c,restored:h.t.v>=h.base.v,
+      restored:h.t.v>=h.base.v,
       morning:morningVolume!=null && morningVolume>=2*h.y.v,
       near:Math.abs(h.t.c/h.price-1)<=.05+1e-9,index:market,
       surge:h.anchor.v>=1.5*h.base.v,breakout:h.t.c>h.high};
