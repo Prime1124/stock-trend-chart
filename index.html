@@ -261,6 +261,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 .volume-chart-embed .index-shortcuts{display:none}
 </style>
 <link rel="stylesheet" href="./fibonacci.css?v=2">
+<link rel="stylesheet" href="./impulse.css?v=1">
 </head>
 <body>
 <header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="flow" aria-pressed="false">资金痕迹 M1–M4</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
@@ -895,6 +896,35 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
   </p>
   <p id="stockLinkStatus" class="stock-link-status" role="status" hidden></p>
   <p id="status" class="status" role="status" hidden></p>
+  <details id="impulsePanel" class="panel" open hidden>
+    <summary>自动数浪<span id="ipPhase"></span><small id="ipDate"></small></summary>
+    <div class="ip-tools">
+      <div id="ipModes" role="group" aria-label="波浪推演情景">
+        <button type="button" data-mode="equal" aria-pressed="true">等长 1 倍</button>
+        <button type="button" data-mode="extended" aria-pressed="false">延伸 1.618 倍</button>
+        <button type="button" data-mode="fail" aria-pressed="false">突破失败</button>
+      </div>
+      <label>取样<select id="ipRange"><option value="30">30 根</option><option value="60" selected>60 根</option><option value="120">120 根</option></select></label>
+      <label>方向<select id="ipDir"><option value="0">自动</option><option value="1">向上</option><option value="-1">向下</option></select></label>
+      <button type="button" id="ipCopy">复制推演网址</button>
+    </div>
+    <div class="ip-body">
+      <div class="ip-plot">
+        <div class="ip-key"><span>日 K 与候选波段</span><span>假设路径 · 横轴不代表日期</span></div>
+        <div id="ipSvg" tabindex="0" aria-label="波浪图，左右方向键可查看各日开高低收"></div>
+        <div id="ipRead" class="mono"></div>
+      </div>
+      <div id="ipList" aria-live="polite"></div>
+    </div>
+    <div class="ip-note"><span id="ipNote"></span>
+      <details><summary>数浪规则与局限</summary>
+        <p>按当前股票的日 K 和复权方式，从取样区间的低点向上或高点向下寻找普通五浪。较大结构失效、完成或首浪未确认时，也从相对前 4 根日 K 显著且未被突破的局部极值尝试计数。自动优先选择已有第 2 浪且尚未走完的结构，同等级优先较近起点。可切换方向与区间查看其他划分。</p>
+        <p>第 1 浪至少跨 4 个交易日，幅度至少 5% 且达到起点的 2 倍平均真实波幅。转折需至少两根后续日 K 和反向波动验证。回撤门槛取推动段长度的 23.6% 与起点波动基准的 75% 中较大者，波动基准取平均真实波幅与价格的 1% 中较大者。第 3 浪须越过第 1 浪极值，第 4 浪不可进入第 1 浪区间，第 3 浪不可为最短推动浪。</p>
+        <p>仅推演未完成的浪。第 2 浪暂按第 1 浪长度回撤 50%，第 3 浪取第 1 浪的 1 或 1.618 倍，第 4 浪回撤第 3 浪的 38.2%，第 5 浪与第 1 浪等长。向下时镜像计算。失效情景只示意折返方向。当前浪触及比例位时以实际极值暂代。已完成的浪不因切换假设而改写。</p>
+        <p>波浪划分有多解，新增日线或除权可能改变计数，盘中结果随行情更新。仅作形态参考，不代表预测、收益概率或第 3 浪回踩选股信号。</p>
+      </details>
+    </div>
+  </details>
   <section id="stockPattern" class="stock-pattern" aria-labelledby="stockPatternTitle" hidden>
     <div class="stock-pattern-head"><h3 id="stockPatternTitle">走势判断</h3><strong id="stockPatternSignal"></strong><small id="stockPatternBasis"></small></div>
     <p id="stockPatternEvidence"></p>
@@ -983,6 +1013,8 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
+<script src="./impulse.js?v=1"></script>
+<script src="./impulse-chart.js?v=1"></script>
 <script src="./fibonacci.js?v=2"></script>
 <script>
 "use strict";
@@ -1604,6 +1636,7 @@ function applyWindow(preserve = false) {
   Object.assign(state, analyze(state.bars));
   state.wave = waveOverlay();
   renderChartMode();
+  impulseChart.update(state);
   fib.sync();
   state.activeCross = preserve && cross
     ? state.crossings.find(item => item.first.key === cross.first.key && item.second.key === cross.second.key) ?? null
@@ -1844,6 +1877,7 @@ function renderCrossings() {
 
 const canvas = $('chart');
 const ctx = canvas.getContext('2d');
+const impulseChart = createImpulseChart({ $, price, stockClock, indexInstrument });
 const fib = createFibonacci({ state, canvas, ctx, draw, price, segment, $ });
 const axisFont = '11px "IBM Plex Mono", Menlo, Consolas, monospace';
 const labelFont = '11px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
@@ -5311,7 +5345,8 @@ $('copyScreenUrl').addEventListener('click', async event => {
 const publicQuery = new URLSearchParams(location.search);
 const publicView = publicQuery.get('view');
 const publicSymbol = publicQuery.get('symbol');
-if (publicView === 'stock' && /^[01]\.\d{6}$/.test(publicSymbol)) openView('stock', publicSymbol, 'wave');
+if (publicView === 'stock' && /^[01]\.\d{6}$/.test(publicSymbol)) openView('stock', publicSymbol, publicQuery.has('impulse') ? 'live' : 'wave');
+else if (publicView === 'stock') openView('stock');
 else if (['leaders', 'selector', 'patterns', 'probe', 'wave', 'base-volume', 'pullback', 'flow', 'limit-review'].includes(publicView)) openView(publicView);
 else if (!location.search) openView('leaders');
 
