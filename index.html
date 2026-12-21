@@ -262,6 +262,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 </style>
 <link rel="stylesheet" href="./fibonacci.css?v=2">
 <link rel="stylesheet" href="./impulse.css?v=1">
+<link rel="stylesheet" href="./kronos.css?v=1">
 </head>
 <body>
 <header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="flow" aria-pressed="false">资金痕迹 M1–M4</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
@@ -896,6 +897,33 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
   </p>
   <p id="stockLinkStatus" class="stock-link-status" role="status" hidden></p>
   <p id="status" class="status" role="status" hidden></p>
+  <details id="knPanel" class="panel" open>
+    <summary>Kronos-base <span>AI 推演</span><small id="knState">本机 CPU · 待连接</small></summary>
+    <div class="kn-tools">
+      <label>历史日 K<select id="knHistory"><option>60</option><option>120</option><option selected>240</option><option>400</option></select></label>
+      <label>未来日 K<select id="knDays"><option>5</option><option selected>10</option><option>20</option></select></label>
+      <label>采样路径<select id="knSamples"><option>1</option><option selected>3</option><option>5</option></select></label>
+      <button type="button" class="dash-button" id="knRun" disabled>开始 AI 推演</button>
+      <button type="button" class="dash-button" id="knStop" hidden>停止等待</button>
+      <button type="button" class="dash-button" id="knTest">检查连接</button>
+      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 启动包 ↓</a>
+    </div>
+    <div class="kn-source"><span id="knSource">等待个股日线</span><a id="knLocal" href="http://127.0.0.1:17635/?view=stock" target="_blank" rel="noopener noreferrer">打开本机页面 ↗</a></div>
+    <p id="knMessage" role="status"></p>
+    <section id="knOutput" hidden aria-label="Kronos 模拟行情">
+      <div class="kn-bar"><div id="knPaths" role="group" aria-label="查看模拟路径"></div><button id="knExport" class="dash-button" type="button">导出 CSV</button></div>
+      <div class="kn-stats" id="knStats"></div>
+      <div id="knChart" tabindex="0" aria-label="历史与模拟 K 线，左右键查看日 K"></div>
+      <p id="knRead" class="mono"></p>
+      <p id="knWarning"></p>
+    </section>
+    <details id="knHelp"><summary>首次使用与计算说明</summary>
+      <p>Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
+      <p>启动器会打开本机版网站。在线版连接时，浏览器可能提示允许访问本地网络。如果连接失败，请在运行模型的电脑上打开本机页面。手机不能直接调用电脑的本机地址。</p>
+      <p>模型仅在点击推演后计算。按当前复权口径使用已结束的日 K，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
+      <p>每次重新采样，使用 T=1、top_p=0.9。均值按各路径同一步的开高低收分别计算，阴影表示样本收盘价的最小至最大范围。高低价按四价极值整理。结果可能违反实际交易限制，仅作情景参考，不是胜率或交易建议。</p>
+    </details>
+  </details>
   <details id="impulsePanel" class="panel" open hidden>
     <summary>自动数浪<span id="ipPhase"></span><small id="ipDate"></small></summary>
     <div class="ip-tools">
@@ -1013,6 +1041,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
+<script src="./kronos.js?v=1"></script>
 <script src="./impulse.js?v=1"></script>
 <script src="./impulse-chart.js?v=1"></script>
 <script src="./fibonacci.js?v=2"></script>
@@ -1637,6 +1666,7 @@ function applyWindow(preserve = false) {
   state.wave = waveOverlay();
   renderChartMode();
   impulseChart.update(state);
+  kronosPanel.update(state);
   fib.sync();
   state.activeCross = preserve && cross
     ? state.crossings.find(item => item.first.key === cross.first.key && item.second.key === cross.second.key) ?? null
@@ -1877,6 +1907,7 @@ function renderCrossings() {
 
 const canvas = $('chart');
 const ctx = canvas.getContext('2d');
+const kronosPanel = createKronosPanel({ $, stockClock, price, indexInstrument });
 const impulseChart = createImpulseChart({ $, price, stockClock, indexInstrument });
 const fib = createFibonacci({ state, canvas, ctx, draw, price, segment, $ });
 const axisFont = '11px "IBM Plex Mono", Menlo, Consolas, monospace';
@@ -5345,7 +5376,8 @@ $('copyScreenUrl').addEventListener('click', async event => {
 const publicQuery = new URLSearchParams(location.search);
 const publicView = publicQuery.get('view');
 const publicSymbol = publicQuery.get('symbol');
-if (publicView === 'stock' && /^[01]\.\d{6}$/.test(publicSymbol)) openView('stock', publicSymbol, publicQuery.has('impulse') ? 'live' : 'wave');
+if (publicView === 'stock' && publicQuery.has('kronos') && publicQuery.get('adjust') === '1') $('adjust').value = '1';
+if (publicView === 'stock' && /^[01]\.\d{6}$/.test(publicSymbol)) openView('stock', publicSymbol, (publicQuery.has('impulse') || publicQuery.has('kronos')) ? 'live' : 'wave');
 else if (publicView === 'stock') openView('stock');
 else if (['leaders', 'selector', 'patterns', 'probe', 'wave', 'base-volume', 'pullback', 'flow', 'limit-review'].includes(publicView)) openView(publicView);
 else if (!location.search) openView('leaders');

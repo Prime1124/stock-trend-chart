@@ -1,0 +1,170 @@
+"""Local-only inference and static site. No uploads, file paths or executable input."""
+import datetime as dt
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+import os
+from pathlib import Path
+import re
+import threading
+from urllib.parse import urlsplit
+import webbrowser
+
+PORT = 17635
+HOST = f'127.0.0.1:{PORT}'
+LOCAL = 'http://' + HOST
+HOME = LOCAL + '/?view=stock&symbol=0.001696&kronos=1'
+ORIGINS = {LOCAL, 'https://prime1124.github.io', 'http://127.0.0.1:17634'}
+CLOSED = set(('2026-01-01 2026-01-02 2026-02-16 2026-02-17 2026-02-18 2026-02-19 '
+              '2026-02-20 2026-02-23 2026-04-06 2026-05-01 2026-05-04 2026-05-05 '
+              '2026-06-19 2026-09-25 2026-10-01 2026-10-02 2026-10-05 2026-10-06 '
+              '2026-10-07').split())
+
+def sessions(last, count):
+    day = dt.date.fromisoformat(last)
+    days = []
+    while len(days) < count:
+        day += dt.timedelta(days=1)
+        if day.weekday()<5 and day.isoformat() not in CLOSED and (day.month,day.day)!=(1,1):
+            days.append(day.isoformat())
+    return days
+
+def validate(payload):
+    if not isinstance(payload, dict):
+        raise ValueError
+    code, horizon, count, bars = [payload.get(k) for k in ('symbol','days','samples','bars')]
+    if not isinstance(code,str) or not re.fullmatch(r'[01]\.[0-9]{6}', code):
+        raise ValueError
+    if type(horizon) is not int or horizon not in (5,10,20) or type(count) is not int or count not in (1,3,5):
+        raise ValueError
+    if not isinstance(bars,list) or len(bars) not in (60,120,240,400):
+        raise ValueError
+    prev = ''
+    for row in bars:
+        if not isinstance(row,list) or len(row)!=6:
+            raise ValueError
+        date, o,h,l,c,v = row
+        if not isinstance(date,str) or not '1990-01-01'<=date<='2099-12-31' or date<=prev or dt.date.fromisoformat(date).isoformat()!=date:
+            raise ValueError
+        if not all(type(t) in (float,int) and 0<t<1e8 for t in (o,h,l,c)) or not l<=min(o,c)<=max(o,c)<=h:
+            raise ValueError
+        if type(v) not in (int,float) or not 0<=v<1e14:
+            raise ValueError
+        prev=date
+    return code,horizon,count,bars
+
+def load_engine(cache):
+    import torch
+    import pandas as pd
+    from model import KronosTokenizer, Kronos, KronosPredictor
+    torch.set_num_threads(min(4,max(1,(os.cpu_count() or 2)//2)))
+    tokenizer=KronosTokenizer.from_pretrained(str(cache/'Kronos-Tokenizer-base')).eval()
+    model=Kronos.from_pretrained(str(cache/'Kronos-base')).eval()
+    predictor=KronosPredictor(model,tokenizer,device='cpu',max_context=512)
+
+    @torch.inference_mode()
+    def predict(args):
+        symbol,days,count,bars=args
+        frame=pd.DataFrame(bars,columns=['date','open','high','low','close','volume'])
+        xt=pd.to_datetime(frame.pop('date'))
+        yt=pd.to_datetime(pd.Series(sessions(bars[-1][0],days)))
+        frames=predictor.predict_batch([frame]*count,[xt]*count,[yt]*count,days,
+                                       T=1.0,top_p=.9,sample_count=1,verbose=False)
+        paths=[]
+        for one in frames:
+            path=[]
+            for o,h,l,c in one[['open','high','low','close']].values.tolist():
+                if not all(math.isfinite(v) and v>0 for v in (o,h,l,c)):
+                    raise ValueError('invalid model output')
+                path.append([o,max(h,o,c,l),min(l,o,c,h),c])
+            if len(path)!=days:
+                raise ValueError('insufficient output')
+            paths.append(path)
+        return dict(engine='Kronos-base',symbol=symbol,asof=bars[-1][0],paths=paths)
+    return predict
+
+class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
+    def log_message(self,*args):
+        pass
+
+    def allowed(self):
+        origin=self.headers.get('Origin')
+        return self.headers.get('Host')==HOST and (origin is None or origin in ORIGINS)
+
+    def reply(self,status,data=None,mime='application/json; charset=utf-8'):
+        body=data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False,allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
+        origin=self.headers.get('Origin')
+        if origin in ORIGINS and self.allowed():
+            self.send_header('Access-Control-Allow-Origin',origin)
+            self.send_header('Vary','Origin')
+            if self.command=='OPTIONS':
+                self.send_header('Access-Control-Allow-Methods','POST, GET, OPTIONS')
+                self.send_header('Access-Control-Allow-Headers','Content-Type, X-Kronos')
+                self.send_header('Access-Control-Allow-Private-Network','true')
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError):
+            pass
+
+    def do_OPTIONS(self):
+        if not self.allowed() or self.path not in ('/health','/predict') or self.headers.get('Origin') not in ORIGINS:
+            return self.reply(403)
+        self.reply(204,b'')
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.reply(403)
+        if self.path=='/health':
+            return self.reply(200,dict(engine='Kronos-base',version=1,busy=self.server.busy.locked()))
+        name=urlsplit(self.path).path[1:] or 'index.html'
+        if name not in self.server.assets:
+            return self.reply(404)
+        mime={'.js':'text/javascript','.css':'text/css','.html':'text/html'}.get(Path(name).suffix,'application/json')
+        self.reply(200,self.server.assets[name],mime+'; charset=utf-8')
+
+    def do_POST(self):
+        if (not self.allowed() or self.headers.get('Origin') not in ORIGINS or self.path!='/predict'
+                or self.headers.get('X-Kronos')!='1' or self.headers.get_content_type()!='application/json'):
+            return self.reply(403)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=65536:
+                return self.reply(413)
+            args=validate(json.loads(self.rfile.read(size)))
+        except (ValueError,OverflowError,RecursionError):
+            return self.reply(400,dict(error='日线或参数无效，请检查价格和日期。'))
+        if not self.server.busy.acquire(blocking=False):
+            return self.reply(409,dict(error='本机仍在推演上一组数据，完成后请重试。'))
+        try:
+            print('正在推演',args[0],len(args[3]),'根历史 →',args[1],'根未来 ×',args[2],'条路径')
+            out=self.server.engine(args)
+            print('推演完成。')
+            self.reply(200,out)
+        except Exception as exc:
+            print('推演失败',exc)
+            self.reply(500,dict(error='模型未生成有效结果，请减少采样数或查看启动窗口。'))
+        finally:
+            self.server.busy.release()
+
+def serve(cache, www, launch=False):
+    with ThreadingHTTPServer(('127.0.0.1',PORT),Handler) as server:
+        server.assets={p.name:p.read_bytes() for p in www.iterdir()
+                       if p.is_file() and p.suffix in ('.html','.js','.css','.json')}
+        server.busy=threading.Lock()
+        print('正在载入 Kronos-base …')
+        server.engine=load_engine(cache)
+        print('已就绪。请保持窗口打开，按 Ctrl+C 退出。',HOME,flush=True)
+        if launch:
+            webbrowser.open(HOME)
+        server.serve_forever()

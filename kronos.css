@@ -1,0 +1,36 @@
+#knPanel{margin-bottom:14px;overflow:hidden;font-size:13px;color:var(--text)}
+#knPanel summary{cursor:pointer}
+#knPanel>summary{padding:13px 16px;font-size:15px;font-weight:650}
+#knPanel>summary span{color:#afc9ff}
+#knState{font-weight:450;color:var(--muted);font-size:12px;float:right;margin-top:2px}
+#knState[data-ok="1"]{color:var(--rise)}
+.kn-tools,.kn-bar,.kn-tools label,#knPaths,.kn-source{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kn-tools,.kn-bar,.kn-source{padding:0 16px 9px;gap:9px 14px}
+.kn-tools,.kn-source,#knMessage,#knHelp,#knRead,#knWarning{font-size:12px;color:var(--muted)}
+#knPanel :is(button,select){font-size:12px;min-height:33px;line-height:1.4;background:#18283d;color:#cbddf5;border:1px solid #324765;border-radius:6px;padding:5px 10px}
+#knPanel #knRun{font-weight:650;background:#8fbbff;border-color:#8fbbff;color:#0b1b30}
+#knPanel button:disabled{opacity:.5;cursor:default}
+#knPanel button:enabled:hover{border-color:#99caff}
+#knPanel [aria-pressed=true]{border-color:#66cbbb;background:#153c3b;color:#8bf3dc}
+#knZip,#knExport,#knLocal{margin-left:auto}
+#knMessage,#knRead,#knWarning{padding:0 16px 8px;overflow-wrap:anywhere}
+#knMessage[data-error="1"],#knWarning:not(:empty){color:#ffc58b}
+#knMessage:empty,#knWarning:empty{display:none}
+#knHelp{padding:7px 16px 10px;border-top:1px solid var(--border)}
+#knHelp summary{color:var(--accent)}
+#knHelp p{margin:6px 0 0}
+#knOutput{background:#0d1624;border-top:1px solid var(--border);padding:12px 0 3px}
+#knChart{margin:0 8px;touch-action:pan-y;cursor:crosshair}
+#knChart svg{display:block;font-variant-numeric:tabular-nums}
+.kn-stats{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 24px;padding:2px 16px 8px;font-size:12px;color:var(--muted)}
+.kn-stats strong{color:var(--text);font-weight:550;font-size:15px;margin-left:6px}
+@media(max-width:650px){
+  #knState{display:block;float:none;margin:4px 0 0}
+  #knPanel>summary{padding:10px 12px}
+  .kn-tools,.kn-bar,.kn-source{padding:0 10px 9px;gap:7px}
+  .kn-tools label{gap:4px}
+  #knPanel :is(button,select){padding:5px 7px;min-height:36px}
+  #knZip,#knLocal,#knExport{margin-left:0}
+  .kn-stats,#knRead,#knMessage,#knWarning{padding:0 10px 8px}
+  #knChart{margin:0 3px}
+}
