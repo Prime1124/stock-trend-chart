@@ -34,3 +34,38 @@
   .kn-stats,#knRead,#knMessage,#knWarning{padding:0 10px 8px}
   #knChart{margin:0 3px}
 }
+
+#ktPanel{margin:2px 16px 11px;border-top:1px solid var(--border);padding-top:11px;color:var(--muted);font-size:12px;line-height:1.55}
+.kt-head,.kt-line,.kt-caption,.kt-param,.kt-metrics,#ktPanel label{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.kt-head strong{font-size:14px;font-weight:620;color:var(--text);margin-right:auto}
+#ktPanel label{gap:6px;cursor:pointer}
+#ktAuto{width:15px;height:15px;accent-color:#83b7ff;margin:0}
+#ktPanel button,#ktPanel select{min-height:29px;padding:4px 9px}
+.kt-line{justify-content:space-between;margin:5px 0}
+#ktStatus[data-error="1"],#ktPanel .kt-warn{color:#ffc58b}
+#ktProgress{width:100%;height:6px;display:block;accent-color:#78b9ff;margin:8px 0}
+#ktHelp,#ktAll{margin-top:7px}
+#ktPanel summary{color:#96bef3}
+#ktHelp p{margin:6px 0 0}
+#ktPeriods{margin-bottom:8px}
+#ktCards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.kt-card{padding:11px 13px;border-radius:8px;background:#101d2f;border:1px solid #2c415a;min-width:0}
+.kt-card.kt-first{border-color:#4376ae;background:#112540}
+.kt-caption,.kt-param{justify-content:space-between}
+.kt-caption strong{font-size:14px;color:#e0eeff}
+.kt-caption span,.kt-first .kt-param{color:#9bcaff}
+.kt-param{color:var(--text);margin:7px 0}
+.kt-metrics{align-items:baseline;font-variant-numeric:tabular-nums;border-top:1px solid #29405c;padding-top:7px;margin:5px 0}
+.kt-metrics b{color:#eff6ff;font-weight:600;font-size:19px}
+#ktPanel .kt-apply{color:#a4d2ff;border-color:#39638a;background:#142f4e}
+#ktPanel .kt-ok{color:#79d6c6}
+#ktPanel .kt-foot{margin-top:5px}
+#ktAll .kt-head{justify-content:space-between;margin:9px 0}
+.kt-scroll{overflow:auto;max-height:360px;border:1px solid var(--border);border-radius:6px}
+#ktAll table{border-spacing:0;border-collapse:separate;width:100%;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+#ktAll :is(td,th){text-align:right;padding:6px 9px;border-bottom:1px solid var(--border)}
+#ktAll th{position:sticky;top:0;z-index:1;background:#19283b}
+#ktAll td{color:#cfddf0}
+#ktAll tr.kt-pick{background:#142942}
+#ktAll tr:hover{background:#1b324d}
+@media(max-width:650px){#ktPanel{margin:0 10px 10px}#ktPanel .kt-head{gap:7px}#ktPanel .kt-head strong{width:100%}#ktPanel .kt-head label{margin-right:auto}#ktPanel button{min-height:34px}}

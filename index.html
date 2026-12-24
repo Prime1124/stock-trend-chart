@@ -262,7 +262,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 </style>
 <link rel="stylesheet" href="./fibonacci.css?v=2">
 <link rel="stylesheet" href="./impulse.css?v=1">
-<link rel="stylesheet" href="./kronos.css?v=1">
+<link rel="stylesheet" href="./kronos.css?v=2">
 </head>
 <body>
 <header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="flow" aria-pressed="false">资金痕迹 M1–M4</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
@@ -906,10 +906,44 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <button type="button" class="dash-button" id="knRun" disabled>开始 AI 推演</button>
       <button type="button" class="dash-button" id="knStop" hidden>停止等待</button>
       <button type="button" class="dash-button" id="knTest">检查连接</button>
-      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 启动包 ↓</a>
+      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 助手 v2 ↓</a>
     </div>
     <div class="kn-source"><span id="knSource">等待个股日线</span><a id="knLocal" href="http://127.0.0.1:17635/?view=stock" target="_blank" rel="noopener noreferrer">打开本机页面 ↗</a></div>
     <p id="knMessage" role="status"></p>
+    <section id="ktPanel" aria-label="自动参数回测与推荐">
+      <div class="kt-head">
+        <strong>参数回测与推荐</strong>
+        <label><input type="checkbox" id="ktAuto" checked> 选股后自动回测</label>
+        <button type="button" id="ktAction" disabled>开始回测</button>
+      </div>
+      <div class="kt-line"><span id="ktStatus" role="status">等待个股日线</span><span id="ktTime" class="mono"></span></div>
+      <progress id="ktProgress" hidden aria-label="回测进度"></progress>
+      <div id="ktResults" hidden>
+        <div id="ktPeriods"></div>
+        <div id="ktCards"></div>
+        <details id="ktAll">
+          <summary id="ktSummary">查看全部组合</summary>
+          <div class="kt-head">
+            <label>排序
+              <select id="ktOrder"><option value="train">选参命中率</option><option value="test">验证命中率</option><option value="error">验证价格误差</option></select>
+            </label>
+            <button type="button" id="ktCsv">导出回测 CSV</button>
+          </div>
+          <div class="kt-scroll" tabindex="0">
+            <table aria-label="全部回测参数">
+              <thead><tr><th>历史</th><th>未来</th><th>路径</th><th>选参</th><th>验证</th><th>日期数</th><th>看涨命中</th><th>看跌命中</th><th>固定方向</th><th>价格误差</th><th>操作</th></tr></thead>
+              <tbody id="ktRows"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <details id="ktHelp"><summary>推荐如何计算</summary>
+        <p>使用新版 Windows 助手在本机运行，首次可能需要数分钟。可暂停、切换股票或直接手动推演，当前小批次会先算完。浏览器缓存最近的进度与结果，数据变更后重新计算。</p>
+        <p>按当前复权口径尝试加载 720 根日 K，剔除盘中未结束日线。每个预测日只输入截至当日的历史行情，预测日从 2025-09-10 起。按数据长度每隔 1 至 5 根日 K 取样，30 个日期选参数，间隔至少 20 根后再用 25 个日期验证。各期限比较相同的起点，最新起点距今 20 根。遇到除权、停牌或行情修订，结果可能受影响。</p>
+        <p>按每批起始日期设置随机种子，生成 5 条路径，从中遍历所有 1、3、5 条组合，按所选路径的平均收盘价判断相对起点涨跌，再按日期等权平均。看涨、看跌命中率按各自信号统计。实际收平不计入方向，预测持平不算命中。非正价格的日期不计，若选参期有无效价格或方向样本少于 20 个，该组合不参与推荐。</p>
+        <p>按选参方向命中率选出各期限候选，同分优先选参期平均绝对百分比误差较小者。验证期只用于对照，不参与排名。固定方向基准取验证期始终看涨和始终看跌中较高的命中率。价格误差越小越好。相邻预测区间可能重叠，历史表现不代表未来概率。</p>
+      </details>
+    </section>
     <section id="knOutput" hidden aria-label="Kronos 模拟行情">
       <div class="kn-bar"><div id="knPaths" role="group" aria-label="查看模拟路径"></div><button id="knExport" class="dash-button" type="button">导出 CSV</button></div>
       <div class="kn-stats" id="knStats"></div>
@@ -918,9 +952,9 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <p id="knWarning"></p>
     </section>
     <details id="knHelp"><summary>首次使用与计算说明</summary>
-      <p>Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
+      <p>Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。升级时请先退出旧窗口并解压到新文件夹，可复用模型缓存。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
       <p>启动器会打开本机版网站。在线版连接时，浏览器可能提示允许访问本地网络。如果连接失败，请在运行模型的电脑上打开本机页面。手机不能直接调用电脑的本机地址。</p>
-      <p>模型仅在点击推演后计算。按当前复权口径使用已结束的日 K，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
+      <p>自动回测仅评估历史数据。点击开始 AI 推演后生成新路径。按当前复权口径使用已结束的日 K，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
       <p>每次重新采样，使用 T=1、top_p=0.9。均值按各路径同一步的开高低收分别计算，阴影表示样本收盘价的最小至最大范围。高低价按四价极值整理。结果可能违反实际交易限制，仅作情景参考，不是胜率或交易建议。</p>
     </details>
   </details>
@@ -1041,7 +1075,8 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
-<script src="./kronos.js?v=1"></script>
+<script src="./kronos-backtest.js?v=1"></script>
+<script src="./kronos.js?v=2"></script>
 <script src="./impulse.js?v=1"></script>
 <script src="./impulse-chart.js?v=1"></script>
 <script src="./fibonacci.js?v=2"></script>
@@ -1907,7 +1942,7 @@ function renderCrossings() {
 
 const canvas = $('chart');
 const ctx = canvas.getContext('2d');
-const kronosPanel = createKronosPanel({ $, stockClock, price, indexInstrument });
+const kronosPanel = createKronosPanel({ $, stockClock, price, indexInstrument, fetchStockHistory });
 const impulseChart = createImpulseChart({ $, price, stockClock, indexInstrument });
 const fib = createFibonacci({ state, canvas, ctx, draw, price, segment, $ });
 const axisFont = '11px "IBM Plex Mono", Menlo, Consolas, monospace';

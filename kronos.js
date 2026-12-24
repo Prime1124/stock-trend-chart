@@ -2,10 +2,10 @@
 
 const kronosTools=(()=>{
   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
-  function prepare(bars,now){
+  function prepare(bars,now,limit=400){
     const today=now.slice(0,10);
     const provisional=bars.at(-1)?.date===today && now.slice(11,16)<'15:00';
-    const history=(provisional?bars.slice(0,-1):bars).filter(b=>b.vol>0).slice(-400)
+    const history=(provisional?bars.slice(0,-1):bars).filter(b=>b.vol>0).slice(-limit)
       .map(b=>[b.date,b.open,b.high,b.low,b.close,b.vol*100]);
     return {history,provisional};
   }
@@ -32,7 +32,7 @@ const kronosTools=(()=>{
 })();
 if(typeof module!=='undefined')module.exports=kronosTools;
 
-function createKronosPanel({$,stockClock,price,indexInstrument}){
+function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory}){
   const api='http://127.0.0.1:17635', local=location.origin===api;
   const el=id=>$('kn'+id), host=el('Chart'), run=el('Run'), inputs=['History','Days','Samples'].map(el);
   const help='首次使用请下载并解压启动包，双击 Start-Kronos.cmd，等待显示已就绪。';
@@ -50,6 +50,13 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     msg(help);
     if(location.origin!=='https://prime1124.github.io')el('Zip').href='https://prime1124.github.io/stock-trend-chart/Kronos-Base-Windows-x64.zip';
   }
+  const tuner=createKronosTuner({$,api,ping,stockClock,fetchStockHistory,manual:()=>!!active||checking,
+    apply:r=>{
+      [r.history,r.days,r.samples].forEach((v,i)=>inputs[i].value=String(v));
+      reset();
+      msg('已应用 '+r.history+' 根历史 · 未来 '+r.days+' 天 · '+r.samples+' 条路径。点击开始 AI 推演。');
+    }
+  });
   function controls(){
     const live=!!active;
     run.disabled=live||checking||!context?.ready;
@@ -57,6 +64,7 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     el('Test').disabled=live||checking;
     el('Stop').hidden=!live;
     for(const item of inputs)item.disabled=live;
+    tuner.stateButton();
   }
   function cancel(){
     if(!active)return;
@@ -75,9 +83,10 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     controls();
   }
   function update(state){
-    const {history,provisional}=kronosTools.prepare(state.allBars,stockClock());
+    const {history:bars,provisional}=kronosTools.prepare(state.allBars,stockClock(),720);
+    const history=bars.slice(-400);
     const symbol=state.loadedSymbol,adjust=state.loadedAdjustment;
-    const next=JSON.stringify([symbol,adjust,history]);
+    const next=JSON.stringify([symbol,adjust,bars]);
     if(key===next)return;
     const changed=!!key;
     key=next;
@@ -85,6 +94,7 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     context={symbol,adjust,history,ready,name:state.name};
     localLink();
     reset();
+    tuner.update(context,bars);
     const select=el('History');
     for(const opt of select.options)opt.disabled=Number(opt.value)>history.length;
     if(Number(select.value)>history.length)select.value=[...select.options].filter(o=>!o.disabled).at(-1)?.value||'60';
@@ -94,18 +104,19 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     else if(changed)msg('标的或日线已更新，请重新推演。');
     else if(local)msg('模型已载入。选择周期后点击开始 AI 推演。');
   }
-  for(const item of inputs)item.onchange=()=>{reset();msg('设置已更新，点击开始 AI 推演。')};
+  for(const item of inputs)item.onchange=()=>{tuner.clearSelection();reset();msg('设置已更新，点击开始 AI 推演。')};
   const offline='无法连接本机助手。请确认启动窗口已就绪，检查浏览器的本地网络权限，或在同一电脑上打开本机页面。';
   async function ping(){
     const res=await fetch(api+'/health',{cache:'no-store',signal:AbortSignal.timeout(7000)});
     const health=await res.json();
-    if(!res.ok||health.engine!=='Kronos-base'||health.version!==1)throw Error(offline);
+    if(!res.ok||health.engine!=='Kronos-base'||![1,2].includes(health.version))throw new TypeError(offline);
+    if(el('Message').textContent===help || el('Message').textContent===offline)msg('');
     status(health.busy?'本机 CPU · 忙碌':'本机 CPU · 已就绪',true);
     return health;
   }
   el('Test').onclick=async()=>{
     checking=true;controls();msg('正在检查本机助手…');
-    try{const h=await ping();msg(h.busy?'本机正在计算，请稍后重试。':'连接成功，Kronos-base 已载入。')}
+    try{const h=await ping();tuner.connected(h);msg(h.busy?'本机正在计算，请稍后重试。':'连接成功，Kronos-base 已载入。')}
     catch{status('本机 CPU · 未连接');msg(offline,true)}
     finally{checking=false;controls()}
   };
@@ -119,6 +130,9 @@ function createKronosPanel({$,stockClock,price,indexInstrument}){
     active=task;controls();msg('正在连接本机 Kronos-base…');
     const report=()=>msg('正在本机计算 '+samples+' 条路径 · 已等待 '+Math.floor((Date.now()-task.start)/1000)+' 秒');
     try{
+      msg('正在等待本机助手，回测将在本批结束后让出计算资源…');
+      await tuner.waitForBatch();
+      if(active!==task)return;
       const health=await ping();
       if(active!==task)return;
       if(health.busy)throw Error('本机正在计算其他任务，请稍后重试。');

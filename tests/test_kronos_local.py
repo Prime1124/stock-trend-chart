@@ -28,3 +28,18 @@ class LocalRequest(unittest.TestCase):
                 bars=[r[:] for r in self.data['bars']]
                 bars[0][k]=bad
                 validate({**self.data,'bars':bars})
+
+class RollingRequest(unittest.TestCase):
+    def test_bounds(self):
+        from server import validate_backtest
+        rows = [[d, 10, 12, 9, 11, 5000] for d in sessions('2024-01-02', 426)]
+        for hist in (60, 120, 240, 400):
+            for stride in range(1, 6):
+                obj = dict(symbol='0.001696', history=hist, stride=stride,
+                           bars=rows[:hist+5*stride])
+                self.assertEqual(validate_backtest(obj)[2:], (hist, stride))
+        for patch in [dict(stride=True),dict(stride=0),dict(stride=6),
+                      dict(history=399),dict(bars=rows),dict(bars=rows[:402]),
+                      dict(bars=rows[:399]),dict(symbol='x')]:
+            with self.assertRaises(ValueError):
+                validate_backtest({**obj, **patch})
