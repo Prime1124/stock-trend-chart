@@ -2,7 +2,7 @@
 
 const kronosGrid = (() => {
   const days=[5,10,20], histories=[60,120,240,400];
-  const temperatures=[1,0.8,0.5,1.2], counts=[5,10,20], cuts=[0,2,3,5];
+  const temperatures=[1,0.8,0.5,1.2], counts=[5,10,20], cuts=index=>index?[0,0.5,1,1.5,2,3,5]:[0,2,3,5];
 
   function plan(bars, deep=false) {
     const last=bars.length-21, release=bars.findIndex(r=>r[0]>='2025-09-10');
@@ -65,8 +65,8 @@ const kronosGrid = (() => {
     const delta=price-current, direction=Math.sign(delta);
     if(!direction)return {sign:0,reason:'预测持平'};
     if(Math.abs(delta)*100+1e-10<cut*current)return {sign:0,reason:'未达到 '+cut+'% 门槛'};
-    if(gate && regime==null)return {sign:0,reason:'缺少同日上证指数'};
-    if(gate && direction!==regime)return {sign:0,reason:regime?'与大盘方向不符':'大盘位于均线'};
+    if(gate && regime==null)return {sign:0,reason:'缺少同日趋势数据'};
+    if(gate && direction!==regime)return {sign:0,reason:regime?'与均线方向不符':'收盘位于均线'};
     return {sign:direction,reason:direction>0?'看涨':'看跌'};
   }
   function score(bars,map,origins,r,regimes){
@@ -116,7 +116,7 @@ const kronosGrid = (() => {
       const map=forecasts.get(key(history,temperature));
       if(!map || !map.has(plan.last))continue;
       const base=forecasts.get(key(history,1));
-      for(const d of days)for(const samples of counts)for(const cut of cuts)for(const gate of (regimes.size?[false,true]:[false])){
+      for(const d of days)for(const samples of counts)for(const cut of cuts(plan.isIndex))for(const gate of (regimes.size?[false,true]:[false])){
         const config={history,days:d,samples,temperature,cut,gate};
         const run=indices=>score(bars,map,indices,{...config,base},regimes);
         rows.push({...config,train:run(plan.train),test:run(plan.test)});
@@ -126,7 +126,7 @@ const kronosGrid = (() => {
     const picks=days.map(d=>rows.find(r=>r.days===d && eligible(r.train))).filter(Boolean);
     return {rows,picks,best:rows.find(r=>picks.includes(r))};
   }
-  return {plan,batches,rank,validate,score,market,signal,key,temperatures};
+  return {cuts,plan,batches,rank,validate,score,market,signal,key,temperatures};
 })();
 if(typeof module!=='undefined') module.exports=kronosGrid;
 
@@ -176,6 +176,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
   function update(context,bars) {
     stop();
     ctx={...context,bars};
+    if(ctx.isIndex)ctx.onSignals([]);
     paused=false;
     report=null;
     el('Results').hidden=el('Progress').hidden=true;
@@ -183,7 +184,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
     el('Rows').replaceChildren();
     el('Cards').replaceChildren();
     stateButton();
-    if(!ctx.ready) return label('参数回测仅适用于有足够日线的个股。');
+    if(!ctx.ready) return label('请先加载日线充足的股票或指数。');
     if(!auto.checked)return label('自动回测已关闭，可手动开始。');
     label('正在准备 '+ctx.name+' 的历史回测…');
     timer=setTimeout(()=>start(),750);
@@ -235,6 +236,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
     clearTimeout(timer);
     const task={controller:new AbortController()}, stock=ctx;
     current=task;
+    if(stock.isIndex)stock.onSignals([]);
     report=null;paused=false;
     el('Results').hidden=el('Progress').hidden=true;
     stateButton();
@@ -265,16 +267,17 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
       if(!plan && deep)throw Error('深度回测需要至少 219 根有效日 K，且 2025-09-10 起至少有 160 根。请改用标准回测。');
       if(!plan)throw Error('可用日线不足。至少需要 154 根连续有效日 K，且 2025-09-10 起至少有 95 根。');
       plan.lengths=plan.lengths.filter(h=>h<=stock.history.length);
-      label('正在对齐上证指数与个股的交易日期…');
-      let regimes=await indexHistory(task.controller.signal);
+      plan.isIndex=stock.isIndex;
+      label(stock.isIndex?'正在计算本指数历史 MA20…':'正在对齐上证指数与个股的交易日期…');
+      let regimes=stock.isIndex?kronosGrid.market(bars.map(([date,,,,close])=>({date,close}))):await indexHistory(task.controller.signal);
       if(current!==task)return;
       const indices=plan.train.concat(plan.test);
       if(!indices.every(i=>regimes.has(bars[i][0])))regimes=new Map();
-      const gateInfo=regimes.size?'已纳入上证 MA20':'上证日线不完整，已跳过 A7';
+      const gateInfo=regimes.size?'已纳入'+stock.gateName:'趋势日线不完整，已跳过 A7';
       const tasks=kronosGrid.batches(plan);
-      const total=plan.lengths.length*kronosGrid.temperatures.length*3*3*4*(regimes.size?2:1);
+      const total=plan.lengths.length*kronosGrid.temperatures.length*3*3*kronosGrid.cuts(stock.isIndex).length*(regimes.size?2:1);
       const perHistory=indices.length*kronosGrid.temperatures.length;
-      const key=prefix+stock.symbol+'.'+stock.adjust+'.'+Number(deep);
+      const key=prefix+(stock.isIndex?'index.':'')+stock.symbol+'.'+stock.adjust+'.'+Number(deep);
       const hash=await fingerprint([bars,plan.lengths,deep]);
       if(current!==task)return;
       let cache={hash,time:Date.now(),items:[]};
@@ -350,6 +353,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
         }
       }
       report.partial=false;
+      if(stock.isIndex)stock.onSignals(answer.picks);
       label(stock.name+' · '+(stock.adjust==='1'?'前复权':'不复权')+' · '+answer.rows.length+' 组'+
         (computed?'回测完成':'已从本机缓存恢复')+' · 截至 '+latest[0]);
       progress.hidden=true;
@@ -369,7 +373,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
   function applyButton(r) {
     return '<button type="button" class="kt-apply" data-kt-apply="'+report.rows.indexOf(r)+'">应用参数</button>';
   }
-  const mode=r=>[r.cut?'幅度 ≥'+r.cut+'%':'',r.gate?'上证 MA20':''].filter(Boolean).join(' ＋ ')||'普通预测';
+  const mode=r=>[r.cut?'幅度 ≥'+r.cut+'%':'',r.gate?report.stock.gateName:''].filter(Boolean).join(' ＋ ')||'普通预测';
   const rate=(h,n)=>n?pct(h/n)+' ('+h+'/'+n+')':'— (0 次)';
   function render(){
     const {plan,bars,picks,best,gateInfo,regimes}=report;
@@ -413,7 +417,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
       const cells=[r.history,r.days,r.temperature,r.samples,mode(r),pct(r.train.accuracy),pct(t.accuracy),t.n,pct(t.coverage),
         rate(t.upHit,t.up),rate(t.downHit,t.down),rate(t.nonHits,t.nonN),pct(t.original),pct(t.matched),pct(t.baseline),pct(t.mape),applyButton(r)];
       return '<tr class="'+(report.picks.includes(r)?'kt-pick':'')+'">'+cells.map(s=>'<td>'+s+'</td>').join('')+'</tr>';
-    }).join('')||'<tr><td colspan="17">没有可用组合，请检查上证指数日线。</td></tr>';
+    }).join('')||'<tr><td colspan="17">没有可用组合，请检查趋势日线。</td></tr>';
     stateButton();
   }
   el('Term').onchange=el('Mode').onchange=renderTable;
@@ -433,7 +437,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
   el('Csv').onclick=()=>{
     if(!report)return;
     const {stock,plan,bars,rows,picks}=report;
-    const fields=['代码','复权','数据截至','间隔','选参首日','选参末日','验证首日','验证末日','期限候选','历史','未来','温度','路径','门槛%','上证MA20',
+    const fields=['代码','复权','数据截至','间隔','选参首日','选参末日','验证首日','验证末日','期限候选','历史','未来','温度','路径','门槛%',stock.gateName,
       '选参信号','选参命中率','验证信号','验证总日期','覆盖率','验证命中率','看涨命中率','看跌命中率','看涨数','看涨命中','看跌数','看跌命中','固定方向基准','原参数全期','原参数同日','同日数','非重叠命中率','非重叠命中','非重叠数','价格误差','不变基准误差','收平数','无效数','观望数','候选当前方向','当前模拟变化'];
     const lines=rows.map(r=>{
       const t=r.test;
@@ -445,7 +449,7 @@ function createKronosTuner({$, api, ping, fetchStockHistory, stockClock, manual,
     });
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob(['\ufeff'+[fields,...lines].map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-    a.download='Kronos-回测-'+stock.symbol.slice(2)+'-'+bars.at(-1)[0]+'.csv';
+    a.download='Kronos-回测-'+(stock.isIndex?stock.name:stock.symbol.slice(2))+'-'+bars.at(-1)[0]+'.csv';
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   };
   return {

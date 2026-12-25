@@ -262,10 +262,10 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 </style>
 <link rel="stylesheet" href="./fibonacci.css?v=2">
 <link rel="stylesheet" href="./impulse.css?v=1">
-<link rel="stylesheet" href="./kronos.css?v=3">
+<link rel="stylesheet" href="./kronos.css?v=31">
 </head>
 <body>
-<header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="flow" aria-pressed="false">资金痕迹 M1–M4</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
+<header><div class="head"><div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>市场工作台</h1></div><nav class="workspace-nav" aria-label="工作台页面"><button type="button" data-open-view="overview" aria-pressed="true">市场总览</button><button type="button" data-open-view="leaders" aria-pressed="false">板块龙头</button><button type="button" data-open-view="events" aria-pressed="false">事件提醒</button><button type="button" data-open-view="alerts" aria-pressed="false">个股预警<span id="alertNavCount" class="alert-nav-count" hidden></span></button><button type="button" data-open-view="hotspots" aria-pressed="false">热点接力</button><button type="button" data-open-view="selector" aria-pressed="false">条件选股</button><button type="button" data-open-view="patterns" aria-pressed="false">四形态选股</button><button type="button" data-open-view="flow" aria-pressed="false">资金痕迹 M1–M4</button><button type="button" data-open-view="base-volume" aria-pressed="false">涨停基准量</button><button type="button" data-open-view="pullback" aria-pressed="false">涨停回踩 I4–I6</button><button type="button" data-open-view="wave" aria-pressed="false">第3浪回踩</button><button type="button" data-open-view="probe" aria-pressed="false">底部双试盘</button><button type="button" data-open-view="limit-review" aria-pressed="false">连板回溯</button><button type="button" data-open-view="scanner" aria-pressed="false">板块扫描</button><button type="button" data-open-view="global" aria-pressed="false">全球市场</button><button type="button" data-open-view="stock" aria-pressed="false">个股及指数推演</button><a href="./replay/">盘口实验室</a></nav><a class="source" href="https://quote.eastmoney.com/" target="_blank" rel="noopener">东方财富行情</a></div></header>
 <main id="marketWorkspace" class="dash">
   <section id="marketOverview" class="dash-view" aria-labelledby="marketTitle">
     <div class="dash-heading">
@@ -335,7 +335,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <div id="leadersMatrix" class="leaders-scroll" tabindex="0" role="region" aria-label="板块龙头、中军与涨停梯队"></div>
       <details class="dash-method leaders-method"><summary>龙头、中军和梯队怎么看？</summary>
         <p>龙头优先取板块内连板最高的股票，同高度取首次封板最早者。无涨停时列出当日涨幅最高的上涨股，标作「涨幅领跑」。涨停池缺失时只显示涨幅领跑。</p>
-        <p>中军取板块内流通市值前四分之一中当日成交额最大的股票。一只股票可同时担任两个角色。板块涨跌幅取当日有成交 A 股的涨跌幅等权平均。点击股名可查看个股推演。</p>
+        <p>中军取板块内流通市值前四分之一中当日成交额最大的股票。一只股票可同时担任两个角色。板块涨跌幅取当日有成交 A 股的涨跌幅等权平均。点击股名可查看个股及指数推演。</p>
         <p>今日题材先按当前仍封住涨停的股票家数从多到少排，同家数按板块涨幅从高到低排。涨停和炸板按选股宝当日异动原因归类，中军从题材成分和当日新增异动股中选取。行业和概念按新浪板块成分匹配同日东方财富股池，个股行情来自腾讯。封板显示首封时间，今日题材炸板显示最近开板时间，均为北京时间。</p>
       </details>
     </section>
@@ -406,7 +406,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <div class="dash-actions">
         <button type="button" id="alertVoice" class="dash-button" aria-pressed="false">开启语音</button>
         <button type="button" id="alertRefresh" class="dash-button">立即检查</button>
-        <button type="button" class="dash-button dash-primary" data-open-view="stock">去个股推演</button>
+        <button type="button" class="dash-button dash-primary" data-open-view="stock">去个股及指数推演</button>
       </div>
     </div>
     <div class="dash-grid alert-board">
@@ -611,13 +611,13 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <details><summary>查看筛选规则与数据说明</summary>
         <p>以今天之前最近一次收盘涨停为准，回看不超过 10 个交易日。只要求今日收盘守住涨停日最低价，盘中跌破后收回仍可入选。盘中使用最新价和累计成交量试算，尾数及分组可能变化，收盘后再确认。</p>
         <p>开、高、低、收取不复权价格，尾数精确到分。今日量除以涨停日全天量，70% 和 100% 归 I4，150% 归 I5，200% 归 I6。不限尾数时，历史数据同步切换为全样本。</p>
-        <p>行情来自腾讯和新浪。按主板 10%、创业板及科创板 20% 核算涨停价，过滤当前 ST、退市整理、无成交及不足 20 个历史交易日的股票。已识别的分红送转按除权参考价核算，涨停之后跨除权日的回踩跳过。停牌、缺少除权数据、历史风险警示变更、特殊涨幅限制和接口延迟可能造成偏差。点击股票名可打开不复权个股推演。</p>
+        <p>行情来自腾讯和新浪。按主板 10%、创业板及科创板 20% 核算涨停价，过滤当前 ST、退市整理、无成交及不足 20 个历史交易日的股票。已识别的分红送转按除权参考价核算，涨停之后跨除权日的回踩跳过。停牌、缺少除权数据、历史风险警示变更、特殊涨幅限制和接口延迟可能造成偏差。点击股票名可打开不复权个股及指数推演。</p>
       </details>
     </article>
   </section>
   <section id="marketWave" class="dash-view" aria-labelledby="waveTitle" hidden>
     <div class="dash-heading">
-      <div><h2 id="waveTitle">第 3 浪回踩</h2><p class="dash-muted">自动识别放量启动阳线，跟踪最近 4 个交易日的启动信号。点击股票名称进入个股推演。</p></div>
+      <div><h2 id="waveTitle">第 3 浪回踩</h2><p class="dash-muted">自动识别放量启动阳线，跟踪最近 4 个交易日的启动信号。点击股票名称进入个股及指数推演。</p></div>
       <div class="dash-actions">
         <label><input id="waveAuto" type="checkbox" checked> 盘中自动刷新</label>
         <button class="dash-button" id="waveCopy">复制网址</button>
@@ -765,7 +765,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <div id="limitMarketRows"></div>
       <p class="dash-note">沪深主板非 ST 股 · 交易时段页面可见时约每 30 秒刷新 · 连板以收盘为准</p>
     </article>
-    <a id="limitReviewBackStock" class="dash-text-button" hidden>返回个股推演</a>
+    <a id="limitReviewBackStock" class="dash-text-button" hidden>返回个股及指数推演</a>
     <p id="limitReviewStatus" class="dash-muted" role="status"></p>
     <div id="limitReviewLayout" class="limit-review-layout" hidden>
       <aside class="dash-card limit-review-list" aria-label="历史案例">
@@ -869,13 +869,13 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
 
 <main id="stockWorkspace" hidden>
   <div class="market-head">
-    <section class="security" aria-label="当前股票">
-      <div class="identity"><h2 id="stockName">A 股日线</h2><span id="stockCode" class="code mono"></span></div>
+    <section class="security" aria-label="当前股票或指数">
+      <div class="identity"><h2 id="stockName">股票与指数日线</h2><span id="stockCode" class="code mono"></span></div>
       <div class="quote"><span id="lastPrice" class="price">—</span><span id="priceChange" class="change mono"></span><span id="lastDate" class="meta"></span><span id="stockFreshness" class="meta"></span></div>
     </section>
     <form id="search" class="search" autocomplete="off">
-      <label for="query" class="sr-only">搜索股票或指数</label><input id="query" maxlength="32" placeholder="股票 / 指数代码、名称或拼音" aria-controls="results"><button type="submit">搜索</button><button type="button" class="stock-link-button" data-stock-link="tdx" title="读取通达信当前股票" aria-label="读取通达信当前股票">通</button><button type="button" class="stock-link-button" data-stock-link="ths" title="读取同花顺当前股票" aria-label="读取同花顺当前股票">同</button>
-      <div id="results" class="results" aria-label="股票搜索结果" aria-live="polite" hidden></div>
+      <label for="query" class="sr-only">搜索股票或指数</label><input id="query" maxlength="32" placeholder="代码 / 名称 / 拼音，如 000001.SH" aria-controls="results"><button type="submit">搜索</button><button type="button" class="stock-link-button" data-stock-link="tdx" title="读取通达信当前股票" aria-label="读取通达信当前股票">通</button><button type="button" class="stock-link-button" data-stock-link="ths" title="读取同花顺当前股票" aria-label="读取同花顺当前股票">同</button>
+      <div id="results" class="results" aria-label="股票与指数搜索结果" aria-live="polite" hidden></div>
     </form>
   </div>
   <nav class="wave-views" aria-label="波浪复盘个股">
@@ -897,6 +897,40 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
   </p>
   <p id="stockLinkStatus" class="stock-link-status" role="status" hidden></p>
   <p id="status" class="status" role="status" hidden></p>
+  <section id="ixPanel" class="panel" hidden aria-labelledby="ixTitle">
+    <div class="ix-head"><h3 id="ixTitle">指数综合分析</h3><span id="ixDate"></span>
+      <button type="button" class="dash-button" data-ix-go="knPanel">Kronos 推演 ↓</button>
+    </div>
+    <p id="ixThin" hidden>至少需要 60 根已收盘日 K 才能综合分析。</p>
+    <div id="ixMain">
+      <div class="ix-summary">
+        <div><strong id="ixTrend"></strong><div id="ixRead"></div>
+          <div id="ixSpark"></div><div class="ix-key"><i></i>收盘点位　<i></i>MA20</div>
+        </div>
+        <div id="ixLevels"></div>
+        <div class="ix-mood">
+          <div>全 A 情绪 · 最新快照 <button type="button" id="ixRefresh" class="dash-text-button">刷新</button></div>
+          <div id="ixBreadth"></div><small id="ixCoverage"></small><div id="ixPools"></div>
+        </div>
+      </div>
+      <div id="ixIndicators"></div>
+      <div class="ix-research">
+        <div class="ix-pivots">
+          <div><button class="dash-text-button" data-ix-go="fibToggle" type="button">黄金分割 ↘</button><div id="ixFib"></div></div>
+          <div><button class="dash-text-button" data-ix-go="impulsePanel" type="button">波浪推演 ↘</button><div id="ixWave"></div></div>
+        </div>
+        <div><b>相似行情</b>　<small id="ixCount"></small>
+          <table aria-label="历史相似行情后续表现"><thead><tr><th>其后</th><th>上涨 / 样本</th><th>上涨占比</th><th>平均涨跌</th><th></th></tr></thead><tbody id="ixHistory"></tbody></table>
+        </div>
+      </div>
+      <div class="ix-ai"><b>Kronos 候选</b><div id="ixSignals"></div></div>
+      <details><summary>如何判断趋势、关键点位与相似行情</summary>
+        <p>只用已收盘日 K。收盘、MA5、MA20、MA60 依次降低为多头排列，依次升高为空头排列，其余看收盘与 MA20 的位置。布林带取 20 日均值上下两倍标准差。MACD 使用 12、26、9，柱值为两线差的两倍。最近两个相隔至少 5 根的收盘拐点与 DIF 方向相反时提示背离候选，拐点两侧各需两根确认。KDJ 取 9、3、3。</p>
+        <p>从均线、布林上下轨、近 20 日高低点和自动黄金分割位中寻找距离收盘最近的支撑和压力，第二参考位与第一位间隔超过收盘的 0.2%。波浪摘要使用 60 根自动方向等长推演，盘中或调整图表设置时可能与下方实时图不同。全 A 快照为沪深京市场，涨跌停取东方财富股池，均非指数成分股专属数据。</p>
+        <p>历史样本需均线排列同类，且收盘相对 MA20、DIF 相对 DEA、RSI 分区（40 / 60）、布林带内外、成交量相对前五日均量（0.8 / 1.2 倍）五项中至少四项相同。按各期限从近往前取不重叠窗口，收平计入总数，收益按期末收盘计算。历史上涨占比与模型的验证命中率分开统计。仅供研究，历史结果不代表未来概率。</p>
+      </details>
+    </div>
+  </section>
   <details id="knPanel" class="panel" open>
     <summary>Kronos-base <span>AI 推演</span><small id="knState">本机 CPU · 待连接</small></summary>
     <div class="kn-tools">
@@ -905,22 +939,22 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <label>采样路径<select id="knSamples"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label>
       <label>温度 T<select id="knTemp"><option>0.5</option><option>0.8</option><option selected>1</option><option>1.2</option></select></label>
       <label>幅度门槛<select id="knCut"><option value="0">不限</option><option value="2">2%</option><option value="3">3%</option><option value="5">5%</option></select></label>
-      <label>大盘过滤<select id="knGate"><option value="0">关闭</option><option value="1">上证 MA20</option></select></label>
+      <label><span id="knGateLabel">大盘过滤</span><select id="knGate"><option value="0">关闭</option><option value="1">上证 MA20</option></select></label>
       <button type="button" class="dash-button" id="knRun" disabled>开始 AI 推演</button>
       <button type="button" class="dash-button" id="knStop" hidden>停止等待</button>
       <button type="button" class="dash-button" id="knTest">检查连接</button>
-      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 助手 v3 ↓</a>
+      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 助手 v3.1 ↓</a>
     </div>
-    <div class="kn-source"><span id="knSource">等待个股日线</span><a id="knLocal" href="http://127.0.0.1:17635/?view=stock" target="_blank" rel="noopener noreferrer">打开本机页面 ↗</a></div>
+    <div class="kn-source"><span id="knSource">等待股票或指数日线</span><a id="knLocal" href="http://127.0.0.1:17635/?view=stock" target="_blank" rel="noopener noreferrer">打开本机页面 ↗</a></div>
     <p id="knMessage" role="status"></p>
     <section id="ktPanel" aria-label="自动参数回测与推荐">
       <div class="kt-head">
         <strong>自动回测与参数推荐</strong>
         <label>样本<select id="ktDepth"><option value="standard">标准 · 30 选参 / 25 验证</option><option value="deep">深度 · 60 选参 / 60 验证</option></select></label>
-        <label><input type="checkbox" id="ktAuto" checked> 选股后自动回测</label>
+        <label><input type="checkbox" id="ktAuto" checked> 选择标的后自动回测</label>
         <button type="button" id="ktAction" disabled>开始回测</button>
       </div>
-      <div class="kt-line"><span id="ktStatus" role="status">等待个股日线</span><span id="ktTime" class="mono"></span></div>
+      <div class="kt-line"><span id="ktStatus" role="status">等待股票或指数日线</span><span id="ktTime" class="mono"></span></div>
       <progress id="ktProgress" hidden aria-label="回测进度"></progress>
       <div id="ktResults" hidden>
         <div id="ktPeriods"></div>
@@ -944,8 +978,8 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         </details>
       </div>
       <details id="ktHelp"><summary>推荐如何计算</summary>
-        <p>启动 Windows 助手 v3 后输入股票代码。首次完整回测可能需要数十分钟，可暂停续算或手动推演。完成首轮回测后逐步显示候选。行情更新、切换复权口径或更换样本方案会重新计算。</p>
-        <p>历史日 K 取 60、120、240、400 根，分别预测 5、10、20 个交易日。A1 比较温度 0.5、0.8、1、1.2，A4 比较同批前 5、10、20 条路径的平均收盘价。A6 允许不限幅度或要求预测涨跌幅绝对值至少 2%、3%、5%。A7 按预测当日上证指数收盘价判断，高于 20 日均线仅接受看涨，低于均线仅接受看跌，持平或冲突时观望。可组合 A6 和 A7，指数历史不足时跳过 A7。</p>
+        <p>启动 Windows 助手 v3 或 v3.1 后输入股票或指数代码。首次完整回测可能需要数十分钟，可暂停续算或手动推演。完成首轮回测后逐步显示候选。行情更新、切换复权口径或更换样本方案会重新计算。</p>
+        <p>历史日 K 取 60、120、240、400 根，分别预测 5、10、20 个交易日。A1 比较温度 0.5、0.8、1、1.2，A4 比较同批前 5、10、20 条路径的平均收盘价。<span id="ktRules"></span>A6 按预测变化幅度的绝对值过滤，A7 按预测当日收盘与均线判断，高于 20 日均线仅接受看涨，低于均线仅接受看跌，持平或冲突时观望。可组合 A6 和 A7，指数历史不足时跳过 A7。</p>
         <p>按当前复权口径加载最多 720 根已收盘日 K。每个预测日只使用截至当日的行情，起点从 2025-09-10 起，每隔 1 至 5 根取样。选参期最后一笔 20 日结果在验证期开始前已知。验证期最后一个预测起点距离最新收盘 20 根。历史除权、分红、停牌和行情修订可能影响统计。</p>
         <p>各期限仅按选参数据排名，需至少三分之一的日期有有效信号，且无无效价格。综合分为（命中数 − 有效数 × 0.5）÷ √［（有效数 ＋ 10）× 总日期数］，降低小样本高分的权重。同分优先有效数较多、价格误差较小的组合。验证数据不参与排名。方向持平、观望或无效的日期不计命中率。覆盖率为有效数除以总日期数。</p>
         <p>括号内显示命中数 / 信号数。非重叠统计从第一条信号起，等上一个预测期结束才计入下一条。固定方向取对应日期始终看涨或始终看跌的较高值。原参数取相同历史长度、温度 1、5 条路径、不过滤，分别比较全部验证日和相同信号日。若验证不足 20 次、非重叠不足 10 次、单方向不足 5 次或存在无效值，将提醒样本偏少。历史表现不代表未来概率。</p>
@@ -959,9 +993,9 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <p id="knWarning"></p>
     </section>
     <details id="knHelp"><summary>首次使用与计算说明</summary>
-      <p>Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。升级时请先退出旧窗口并解压到新文件夹，可复用模型缓存。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
+      <p>在线网站可沿用已启动的 v3 助手。如需使用新版本机页面，请更新至 v3.1。Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。升级时请先退出旧窗口并解压到新文件夹，可复用模型缓存。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
       <p>启动器会打开本机版网站。在线版连接时，浏览器可能提示允许访问本地网络。如果连接失败，请在运行模型的电脑上打开本机页面。手机不能直接调用电脑的本机地址。</p>
-      <p>回测结束自动计算三个候选的当前信号。应用参数后点击开始 AI 推演，可查看对应路径。按当前复权口径使用已结束的日 K，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
+      <p>回测结束自动计算三个候选的当前信号。应用参数后点击开始 AI 推演，可查看对应路径。按当前口径使用已结束的日 K，指数使用原始点位，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
       <p>Top-P 固定 0.9。应用的组合按日期固定随机种子，手动更改设置后重新随机采样。方向与过滤始终按全部所选路径的均值判断。均值按各路径同一步的开高低收分别计算，阴影表示样本收盘价的最小至最大范围。高低价按四价极值整理。结果可能违反实际交易限制，仅作情景参考，不是胜率或交易建议。</p>
     </details>
   </details>
@@ -1082,8 +1116,9 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
     </form>
   </dialog>
 </main>
-<script src="./kronos-backtest.js?v=3"></script>
-<script src="./kronos.js?v=3"></script>
+<script src="./index-analysis.js?v=1"></script>
+<script src="./kronos-backtest.js?v=31"></script>
+<script src="./kronos.js?v=31"></script>
 <script src="./impulse.js?v=1"></script>
 <script src="./impulse-chart.js?v=1"></script>
 <script src="./fibonacci.js?v=2"></script>
@@ -1581,6 +1616,7 @@ async function fetchStockHistory(symbol, adjustment, limit, signal) {
     if (!response.ok) throw new Error('东方财富日线 HTTP ' + response.status);
     const payload = await response.json();
     if (payload.rc !== 0 || !payload.data?.klines?.length) throw new Error('东方财富未返回日线');
+    if (payload.data.code !== symbol.slice(2) || String(payload.data.market) !== symbol[0]) throw new Error('返回的代码或市场不匹配');
     data = { ...payload.data, source: '东方财富' };
   } catch (error) {
     if (signal.aborted) throw signal.reason;
@@ -1657,7 +1693,7 @@ async function loadStock(symbol, automatic = false, mode = state.chartMode) {
   }
   state.volumeInfo = volumeInfo;
   state.allBars = bars;
-  state.name = data.name;
+  state.name = indexInstrument(symbol)?.Name || data.name;
   state.decimal = Math.max(0, Math.min(4, data.decimal ?? 2));
   if (state.loadedSymbol !== symbol || !automatic) $('stockReplayDate').value = bars.at(-1).date;
   $('stockReplayDate').min = bars[1]?.date || bars[0].date;
@@ -1666,7 +1702,6 @@ async function loadStock(symbol, automatic = false, mode = state.chartMode) {
   state.loadedSymbol = symbol;
   state.loadedAt = Date.now();
   $('stockFreshness').textContent = data.source + '日线 · 自动刷新 · 检查于 ' + stockClock(state.loadedAt).slice(11, 19);
-  $('adjust').value = adjustment;
   state.loadedAdjustment = adjustment;
   $('adjust').value = adjustment;
   if (!automatic && mode === 'wave') {
@@ -1708,6 +1743,7 @@ function applyWindow(preserve = false) {
   state.wave = waveOverlay();
   renderChartMode();
   impulseChart.update(state);
+  indexPanel.update(state,indexInstrument(state.loadedSymbol));
   kronosPanel.update(state);
   fib.sync();
   state.activeCross = preserve && cross
@@ -1949,7 +1985,8 @@ function renderCrossings() {
 
 const canvas = $('chart');
 const ctx = canvas.getContext('2d');
-const kronosPanel = createKronosPanel({ $, stockClock, price, indexInstrument, fetchStockHistory });
+let indexPanel;
+const kronosPanel = createKronosPanel({ $, stockClock, price, indexInstrument, fetchStockHistory, onSignals:rows=>indexPanel.showSignals(rows) });
 const impulseChart = createImpulseChart({ $, price, stockClock, indexInstrument });
 const fib = createFibonacci({ state, canvas, ctx, draw, price, segment, $ });
 const axisFont = '11px "IBM Plex Mono", Menlo, Consolas, monospace';
@@ -3120,7 +3157,19 @@ async function publicTencentHistory(symbol, limit, adjustment, signal) {
 
 async function publicStockHistory(symbol, adjustment, limit, signal) {
   const [market, code] = symbol.split('.');
-  if (indexInstrument(symbol) || adjustment === '1') {
+  if (indexInstrument(symbol)) {
+    try {
+      const {rows,decimal}=await publicTencentHistory(symbol,limit,false,signal);
+      return {code,market:Number(market),name:indexInstrument(symbol).Name,decimal,source:'腾讯行情',
+        klines:rows.map(row=>row.slice(0,6).join(','))};
+    } catch(error) {
+      if(signal.aborted)throw signal.reason;
+      const rows=await publicSinaHistory(symbol,limit,signal);
+      return {code,market:Number(market),name:indexInstrument(symbol).Name,decimal:2,source:'新浪财经',
+        klines:rows.map(row=>[row.day,row.open,row.close,row.high,row.low,row.volume/100].join(','))};
+    }
+  }
+  if (adjustment === '1') {
     const { rows, name, decimal } = await publicTencentHistory(symbol, limit, !indexInstrument(symbol), signal);
     return { code, market: Number(market), name: name || code, decimal, source: '腾讯行情',
       klines: rows.map(row => row.slice(0, 6).join(',')) };
@@ -3155,37 +3204,46 @@ function indexInstrument(symbol) {
 
 async function findStocks(query, direct, version, exactCodeOnly = false) {
   const normalized = query.trim().toUpperCase();
+  const qualified = indexStudy.qualified(normalized);
+  if(!exactCodeOnly && qualified) {
+    const known=indexInstrument(qualified);
+    if(!known && (qualified.startsWith('1.000')||qualified.startsWith('0.399'))){
+      $('results').textContent='暂不支持该指数，请从常用指数中选择。';
+      $('results').hidden=false;
+      return;
+    }
+    if(direct){selectStock(qualified,'live');return true;}
+    const entry=document.createElement('button');
+    entry.type='button';entry.textContent=known?known.Name+' · 指数':normalized+' · 个股';
+    entry.onclick=()=>selectStock(qualified,'live');
+    $('results').replaceChildren(entry);$('results').hidden=false;
+    return;
+  }
   const indices = exactCodeOnly ? [] : INDEX_INSTRUMENTS.filter(item =>
     [item.Code, item.Name, item.PinYin, item.QuoteID, ...item.aliases].some(value => value.toUpperCase().includes(normalized)) ||
     normalized === '指数');
-  if (!indices.length) return findStocksOriginal(query, direct, version, exactCodeOnly);
-  const exact = indices.find(item => [item.Name, item.QuoteID, ...item.aliases].some(value => value.toUpperCase() === normalized));
-  if (direct && exact) {
-    selectStock(exact.QuoteID);
+  if (!indices.length) {
+    if(direct && !exactCodeOnly && /^(?:(?:60|68|00|30)\d{4}|920\d{3})$/.test(normalized)){
+      selectStock((normalized.startsWith('6')?'1.':'0.')+normalized,'live');
+      return true;
+    }
+    return findStocksOriginal(query, direct, version, exactCodeOnly);
+  }
+  const exact = indices.find(item => [item.Name, item.PinYin, item.QuoteID, ...item.aliases].some(value => value.toUpperCase() === normalized));
+  if (direct && (exact || (normalized.startsWith('399') && indices.some(i=>i.Code===normalized)))) {
+    selectStock((exact||indices.find(i=>i.Code===normalized)).QuoteID);
     return true;
   }
-  let matches = indices.map(item => ({ ...item, SecurityTypeName: '指数' }));
-  let errorMessage = '';
-  $('results').replaceChildren();
-  $('results').hidden = false;
-  if (/^\d{6}$/.test(normalized)) {
-    $('results').textContent = '正在核对同代码的股票与指数…';
-    try {
-      const payload = await suggest(query, version);
-      if (version !== searchVersion) return;
-      const table = payload.QuotationCodeTable;
-      if (!table || (table.Status !== 0 && table.TotalCount !== 0)) throw new Error('搜索接口返回异常');
-      matches = matches.concat((table.Data || []).filter(row =>
-        ['沪A', '深A', '京A'].includes(row.SecurityTypeName) && /^[01]\.\d{6}$/.test(row.QuoteID)));
-    } catch (error) {
-      if (version !== searchVersion) return;
-      console.warn('同代码股票查询失败', error);
-      errorMessage = error.message + '，当前仅显示已知指数。';
-    }
+  const matches = indices.map(item => ({ ...item, SecurityTypeName: '指数' }));
+  // These Shanghai index codes also identify a Shenzhen stock.
+  const overlaps={'000001':'平安银行','000016':'深康佳A','000688':'国城矿业','000852':'石化机械','000905':'厦门港务'};
+  if (overlaps[normalized]) {
+    matches.push({Name:overlaps[normalized],Code:normalized,QuoteID:'0.'+normalized,SecurityTypeName:'深A'});
   }
+  $('results').hidden = false;
   if (version !== searchVersion) return;
   const unique = [...new Map(matches.map(item => [item.QuoteID, item])).values()];
-  if (direct && unique.length === 1 && !errorMessage) {
+  if (direct && unique.length === 1) {
     selectStock(unique[0].QuoteID);
     return true;
   }
@@ -3197,15 +3255,10 @@ async function findStocks(query, direct, version, exactCodeOnly = false) {
     title.textContent = row.Name;
     const meta = document.createElement('span');
     meta.className = 'meta mono';
-    meta.textContent = row.Code + ' · ' + row.SecurityTypeName;
+    meta.textContent = row.Code + (row.QuoteID.startsWith('1.')?'.SH':'.SZ') + ' · ' + row.SecurityTypeName;
     button.append(title, meta);
     button.addEventListener('click', () => selectStock(row.QuoteID));
     $('results').append(button);
-  }
-  if (errorMessage) {
-    const message = document.createElement('p');
-    message.textContent = errorMessage;
-    $('results').append(message);
   }
 }
 
@@ -3223,6 +3276,7 @@ for (const item of INDEX_INSTRUMENTS) {
 $('stockWorkspace').querySelector('.market-head').after(indexShortcuts);
 document.addEventListener('market-stock-loaded', () => {
   const index = indexInstrument(state.loadedSymbol);
+  $('stockWorkspace').toggleAttribute('data-index',Boolean(index));
   $('adjust').disabled = Boolean(index);
   $('adjust').title = index ? '指数按原始点位显示' : '';
   if (index) {
@@ -3285,6 +3339,15 @@ const quoteNames = {
 const refreshButtons = document.querySelectorAll('[data-market-refresh]');
 const colors = { up: '#f87982', down: '#55d2ae', neutral: '#8499b6', amber: '#edc470', blue: '#87b7fc' };
 const market = { quotes: new Map(), dates: [], pools: new Map(), errors: {}, view: 'overview', hotspot: 'relay' };
+indexPanel = createIndexAnalysis({
+  $, stockClock,
+  getBreadth: async () => market.breadth && Date.now()-market.breadthUpdatedAt<120000 ? market.breadth : readBreadth(),
+  getLimits: async date => {
+    if(market.date===date && market.latest?.up && market.latest?.down && !stockMarketOpen())return market.latest;
+    const [up,down]=await Promise.all(['up','down'].map(k=>topicPool(k,date).catch(()=>null)));
+    return {up,down};
+  }
+});
 const viewIds = { overview: 'marketOverview', leaders: 'marketLeaders', events: 'marketEvents', alerts: 'marketAlerts', selector: 'marketVolumeSelector', patterns: 'marketPatterns', 'base-volume': 'marketBaseVolume', pullback: 'marketPullback', flow: 'marketFlow', wave: 'marketWave', probe: 'marketProbe', 'limit-review': 'marketLimitReview', hotspots: 'marketHotspots', scanner: 'marketScanner', global: 'marketGlobal', stock: 'stockWorkspace' };
 const money = value => Number.isFinite(value) ? (value / 1e8).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 亿' : '—';
 const signed = (value, digits = 2) => Number.isFinite(value) ? (value > 0 ? '+' : '') + value.toFixed(digits) : '—';
@@ -3429,9 +3492,12 @@ async function readBreadth() {
     try {
       const total = Number(await readSinaMarket('getHQNodeStockCount'));
       return await readBreadthPages(total, async page => {
-        const rows = await readSinaMarket('getHQNodeData', { page, num: 100, sort: 'symbol', asc: 1 });
+        const params = { page, num: 100, sort: 'symbol', asc: 1 };
+        const rows = await readSinaMarket('getHQNodeData', params).catch(() =>
+          readSinaFunds('https://vip.stock.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/',
+            'Market_Center.getHQNodeData', { node: 'hs_a', ...params }));
         if (!Array.isArray(rows)) throw new Error('新浪行情分页无效');
-        return rows.map(row => [row.symbol, { f3: Number(row.trade) > 0 ? row.changepercent : null }]);
+        return rows.map(row => [row.symbol, { f3: Number(row.trade) > 0 && row.changepercent != null && row.changepercent !== '' ? Number(row.changepercent) : null }]);
       }, '新浪财经');
     } catch (error) {
       if (!primary) throw error;
@@ -3967,7 +4033,7 @@ function renderHotspots() {
     const groups = [...sectors].sort(([, a], [, b]) => b.length - a.length || Math.max(...b.map(r => r.lbc)) - Math.max(...a.map(r => r.lbc)));
     if (!groups.length) { empty('该交易日涨停股池为空'); return; }
     const expanded = new Map([...content.querySelectorAll('details[data-sector]')].map(item => [item.dataset.sector, item.open]));
-    content.innerHTML = '<p class="dash-note relay-note">按涨停股池的行业分类 · ' + pool.tc + ' 只涨停 · 点击股票进入个股推演</p>' +
+    content.innerHTML = '<p class="dash-note relay-note">按涨停股池的行业分类 · ' + pool.tc + ' 只涨停 · 点击股票进入个股及指数推演</p>' +
       '<div class="relay-grid">' + groups.map(([name, rows], i) => {
         const sorted = [...rows].sort((a, b) => b.lbc - a.lbc || a.fbt - b.fbt);
         const lead = sorted[0], continuing = rows.filter(row => currentCodes.has(row.c)).length;
@@ -4341,7 +4407,7 @@ function renderStockAlerts() {
         period + ' ' + (quote.ma[i] === null ? '—' : fmt(quote.ma[i])) + '</span>').join('') +
       '</div><p class="dash-note">' + describeStockVolume(quote.volumeInfo) + '</p>' +
       '<p class="alert-action"><strong>操作参考</strong> ' + guidance.action + '</p><p class="dash-note">行情交易日 ' + quote.date + (rule.error ? ' · ' + esc(rule.error) + '，沿用上次行情' : '') + '</p></article>';
-  }).join('') || '<p class="dash-empty">从个股推演点「设置预警」，确认高低点后加入监控。</p>';
+  }).join('') || '<p class="dash-empty">从个股及指数推演点「设置预警」，确认高低点后加入监控。</p>';
   $('alertLog').innerHTML = history.map(item => item.kind === 'sector-entry'
     ? '<div class="alert-event"><time class="dash-muted">' + dateTime.format(item.time) + '</time>' +
       stockButton(item.symbol, item.name) + '<strong>板块入池</strong><span class="alert-event-context">' +

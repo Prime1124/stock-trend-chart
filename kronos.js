@@ -32,7 +32,7 @@ const kronosTools=(()=>{
 })();
 if(typeof module!=='undefined')module.exports=kronosTools;
 
-function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory}){
+function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory,onSignals}){
   const api='http://127.0.0.1:17635', local=location.origin===api;
   const el=id=>$('kn'+id), host=el('Chart'), run=el('Run'), inputs=['History','Days','Samples','Temp','Cut','Gate'].map(el);
   const help='首次使用请下载并解压启动包，双击 Start-Kronos.cmd，等待显示已就绪。';
@@ -64,13 +64,13 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
       applied={regime};
       [r.history,r.days,r.samples,r.temperature,r.cut,Number(r.gate)].forEach((v,i)=>inputs[i].value=String(v));
       reset();
-      msg('已应用 '+r.history+' 根历史 · 未来 '+r.days+' 天 · '+r.samples+' 条路径 · T='+r.temperature+(r.cut?' · 幅度 ≥'+r.cut+'%':'')+(r.gate?' · 上证 MA20':'')+'。点击开始 AI 推演。');
+      msg('已应用 '+r.history+' 根历史 · 未来 '+r.days+' 天 · '+r.samples+' 条路径 · T='+r.temperature+(r.cut?' · 幅度 ≥'+r.cut+'%':'')+(r.gate?' · '+context.gateName:'')+'。点击开始 AI 推演。');
     }
   });
   function controls(){
     const live=!!active;
     run.disabled=live||checking||!context?.ready;
-    run.textContent=live?'正在计算…':output?'重新采样':'开始 AI 推演';
+    run.textContent=live?'正在计算…':output?(applied?'重新推演':'重新采样'):'开始 AI 推演';
     el('Test').disabled=live||checking;
     el('Stop').hidden=!live;
     for(const item of inputs)item.disabled=live;
@@ -98,6 +98,18 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     const symbol=state.loadedSymbol,adjust=state.loadedAdjustment;
     const next=JSON.stringify([symbol,adjust,bars]);
     if(key===next)return;
+    const isIndex=!!indexInstrument(symbol);
+    const gateName=isIndex?'本指数 MA20':'上证 MA20';
+    if(!context||context.isIndex!==isIndex){
+      el('Cut').replaceChildren(...kronosGrid.cuts(isIndex).map(n=>new Option(n?n+'%':'不限',String(n))));
+      el('Gate').options[1].textContent=gateName;
+      el('Gate').value='0';
+      el('GateLabel').textContent=isIndex?'趋势过滤':'大盘过滤';
+      $('ktMode').options[3].textContent=isIndex?'指数趋势':'大盘共振';
+      $('ktRules').textContent=isIndex?
+        '指数按原始点位推演。A6 比较不限、0.5%、1%、1.5%、2%、3%、5%。A7 以所选指数自己的 MA20 为准，最多比较 2,016 组。':
+        '个股 A6 比较不限、2%、3%、5%。A7 使用同期上证指数 MA20，最多比较 1,152 组。';
+    }
     if(applied){
       el('Temp').value='1';el('Cut').value='0';el('Gate').value='0';
       el('Samples').value='5';
@@ -105,17 +117,17 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     applied=null;
     const changed=!!key;
     key=next;
-    const ready=history.length>=60&&!indexInstrument(symbol) && history.every(row=>row.slice(1).every(v=>v>0));
-    context={symbol,adjust,history,ready,name:state.name};
+    const ready=history.length>=60 && history.every(row=>row.slice(1).every(v=>v>0));
+    context={symbol,adjust,history,ready,name:state.name,isIndex,gateName,onSignals};
     localLink();
     reset();
     tuner.update(context,bars);
     const select=el('History');
     for(const opt of select.options)opt.disabled=Number(opt.value)>history.length;
     if(Number(select.value)>history.length)select.value=[...select.options].filter(o=>!o.disabled).at(-1)?.value||'60';
-    el('Source').textContent=state.name+' · '+(adjust==='1'?'前复权':'不复权')+' · 截至 '+(history.at(-1)?.[0]||'—')+
+    el('Source').textContent=state.name+' · '+(isIndex?'指数 / 点':adjust==='1'?'前复权':'不复权')+' · 截至 '+(history.at(-1)?.[0]||'—')+
       (provisional?' · 已排除盘中日 K':'')+' · 最近 '+history.length+' 根可用';
-    if(!ready)msg('请选择至少有 60 根有效正价日 K 的个股。指数不参与本模型。',true);
+    if(!ready)msg('请选择至少有 60 根有效正价日 K 的股票或指数。',true);
     else if(changed)msg('标的或日线已更新，请重新推演。');
     else if(local)msg('模型已载入。选择周期后点击开始 AI 推演。');
   }
@@ -155,7 +167,11 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
         if(temperature!==1||samples>5||applied)throw Error('此参数需要 Windows 助手 v3，请退出旧窗口后升级。');
         delete input.temperature;delete input.repeatable;
       }
-      const regime=gate?(applied?.regime??(await indexHistory(task.controller.signal)).get(input.bars.at(-1)[0])):null;
+      let regime=applied?.regime;
+      if(gate && regime==null){
+        const series=context.isIndex?kronosGrid.market(context.history.map(([date,,,,close])=>({date,close}))):await indexHistory(task.controller.signal);
+        regime=series.get(input.bars.at(-1)[0]);
+      }
       if(active!==task)return;
       task.timer=setInterval(report,1000);report();
       const res=await fetch(api+'/predict',{method:'POST',headers:{'Content-Type':'application/json','X-Kronos':'1'},
@@ -190,12 +206,12 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     const metric=(label,v)=>'<span>'+label+'<strong class="mono">'+v+'</strong></span>';
     const decision=output.decision;
     el('Stats').innerHTML='<span data-sign="'+decision.sign+'">均值信号<strong>'+
-      (decision.sign?decision.reason:'观望 · '+decision.reason)+'</strong></span>'+metric('基准收盘',price(base))+metric('T+'+days+' 模拟收盘',price(end))+
+      (decision.sign?decision.reason:'观望 · '+decision.reason)+'</strong></span>'+metric(context.isIndex?'基准点位':'基准收盘',price(base))+metric('T+'+days+' 模拟收盘',price(end))+
       metric('模拟变化',percent(end,base))+(paths.length>1?metric('末日样本范围',spread.at(-1).map(price).join(' – ')):'');
     const code=symbol.slice(2),limit=/^[489]/.test(code)?.30:/^(30|68)/.test(code)?.20:/ST/i.test(context.name)?.05:.1;
-    const bad=kronosTools.extreme(paths,base,limit);
+    const bad=context.isIndex?0:kronosTools.extreme(paths,base,limit);
     el('Warning').textContent=(bad?bad+' 条路径超出参考涨跌幅 ±'+Math.round(limit*100)+'%，保留模型原值。':'')+
-      (choice<0?'阴影为各日样本收盘范围。':'')+'模拟未约束涨跌停，不代表可成交价格或真实概率。';
+      (choice<0?'阴影为各日样本收盘范围。':'')+(context.isIndex?'指数以点计，模拟路径不代表真实概率。':'模拟未约束涨跌停，不代表可成交价格或真实概率。');
     const w=Math.floor(host.clientWidth),narrow=w<550,h=narrow?258:305;
     const history=input.bars.slice(narrow?-14:-28),m=history.length;
     const points=history.map(r=>r.slice(1,5)).concat(next);
@@ -256,12 +272,12 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     const {paths,input,avg}=output;
     const rows=['代码,数据截至,复权,历史根数,模型,路径,未来步,模拟开,模拟高,模拟低,模拟收,温度,幅度门槛%,大盘过滤,均值方向'];
     const add=(path,name)=>path.forEach((r,i)=>rows.push([input.symbol,input.bars.at(-1)[0],context.adjust==='1'?'前复权':'不复权',
-      input.bars.length,'Kronos-base',name,i+1,...r.map(price),input.temperature??1,output.cut,output.gate?'MA20':'关闭',output.decision.sign?output.decision.reason:'观望'].join(',')));
+      input.bars.length,'Kronos-base',name,i+1,...r.map(price),input.temperature??1,output.cut,output.gate?context.gateName:'关闭',output.decision.sign?output.decision.reason:'观望'].join(',')));
     if(paths.length>1)add(avg,'均值');
     paths.forEach((p,j)=>add(p,j+1));
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
-    a.download='Kronos-'+input.symbol.slice(2)+'-'+input.bars.at(-1)[0]+'.csv';a.click();
+    a.download='Kronos-'+(context.isIndex?context.name:input.symbol.slice(2))+'-'+input.bars.at(-1)[0]+'.csv';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   };
   el('Panel').addEventListener('toggle',draw);
