@@ -11,7 +11,7 @@ const kronosTools=(()=>{
   }
   function summarize(result,input){
     const {paths}=result;
-    if(result.engine!=='Kronos-base'||result.symbol!==input.symbol||result.asof!==input.bars.at(-1)[0]||
+    if((input.temperature!=null&&result.temperature!==input.temperature)||result.engine!=='Kronos-base'||result.symbol!==input.symbol||result.asof!==input.bars.at(-1)[0]||
         !Array.isArray(paths)||paths.length!==input.samples||paths.some(path=>!Array.isArray(path)||
           path.length!==input.days||path.some(c=>!Array.isArray(c)||c.length!==4||!c.every(v=>Number.isFinite(v)&&v>0)||
             c[1]<Math.max(...c)||c[2]>Math.min(...c))))throw Error('模型返回数据与当前日线不匹配，请重试。');
@@ -34,9 +34,9 @@ if(typeof module!=='undefined')module.exports=kronosTools;
 
 function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory}){
   const api='http://127.0.0.1:17635', local=location.origin===api;
-  const el=id=>$('kn'+id), host=el('Chart'), run=el('Run'), inputs=['History','Days','Samples'].map(el);
+  const el=id=>$('kn'+id), host=el('Chart'), run=el('Run'), inputs=['History','Days','Samples','Temp','Cut','Gate'].map(el);
   const help='首次使用请下载并解压启动包，双击 Start-Kronos.cmd，等待显示已就绪。';
-  let context, key, active, output, choice, pointer, checking=false;
+  let applied, context, key, active, output, choice, pointer, checking=false;
   const msg=(s,error=false)=>{el('Message').textContent=s;el('Message').dataset.error=error?'1':'0'};
   const status=(s,ok=false)=>{el('State').textContent=s;el('State').dataset.ok=ok?'1':'0'};
   const localLink=()=>{
@@ -50,11 +50,21 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     msg(help);
     if(location.origin!=='https://prime1124.github.io')el('Zip').href='https://prime1124.github.io/stock-trend-chart/Kronos-Base-Windows-x64.zip';
   }
-  const tuner=createKronosTuner({$,api,ping,stockClock,fetchStockHistory,manual:()=>!!active||checking,
-    apply:r=>{
-      [r.history,r.days,r.samples].forEach((v,i)=>inputs[i].value=String(v));
+  async function indexHistory(cancel){
+    try{
+      const signal=AbortSignal.any([cancel,AbortSignal.timeout(11000)]);
+      const {bars}=await fetchStockHistory('1.000001','0',720,signal);
+      const now=stockClock();
+      return kronosGrid.market(bars.filter(b=>b.close>0 && (b.date<now.slice(0,10) ||
+        (b.date===now.slice(0,10) && now.slice(11,16)>='15:00'))));
+    }catch{return new Map();}
+  }
+  const tuner=createKronosTuner({$,api,ping,stockClock,fetchStockHistory,indexHistory,manual:()=>!!active||checking,
+    apply:(r,regime)=>{
+      applied={regime};
+      [r.history,r.days,r.samples,r.temperature,r.cut,Number(r.gate)].forEach((v,i)=>inputs[i].value=String(v));
       reset();
-      msg('已应用 '+r.history+' 根历史 · 未来 '+r.days+' 天 · '+r.samples+' 条路径。点击开始 AI 推演。');
+      msg('已应用 '+r.history+' 根历史 · 未来 '+r.days+' 天 · '+r.samples+' 条路径 · T='+r.temperature+(r.cut?' · 幅度 ≥'+r.cut+'%':'')+(r.gate?' · 上证 MA20':'')+'。点击开始 AI 推演。');
     }
   });
   function controls(){
@@ -88,6 +98,11 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     const symbol=state.loadedSymbol,adjust=state.loadedAdjustment;
     const next=JSON.stringify([symbol,adjust,bars]);
     if(key===next)return;
+    if(applied){
+      el('Temp').value='1';el('Cut').value='0';el('Gate').value='0';
+      el('Samples').value='5';
+    }
+    applied=null;
     const changed=!!key;
     key=next;
     const ready=history.length>=60&&!indexInstrument(symbol) && history.every(row=>row.slice(1).every(v=>v>0));
@@ -104,12 +119,12 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     else if(changed)msg('标的或日线已更新，请重新推演。');
     else if(local)msg('模型已载入。选择周期后点击开始 AI 推演。');
   }
-  for(const item of inputs)item.onchange=()=>{tuner.clearSelection();reset();msg('设置已更新，点击开始 AI 推演。')};
+  for(const item of inputs)item.onchange=()=>{applied=null;tuner.clearSelection();reset();msg('设置已更新，点击开始 AI 推演。')};
   const offline='无法连接本机助手。请确认启动窗口已就绪，检查浏览器的本地网络权限，或在同一电脑上打开本机页面。';
   async function ping(){
     const res=await fetch(api+'/health',{cache:'no-store',signal:AbortSignal.timeout(7000)});
     const health=await res.json();
-    if(!res.ok||health.engine!=='Kronos-base'||![1,2].includes(health.version))throw new TypeError(offline);
+    if(!res.ok||health.engine!=='Kronos-base'||![1,2,3].includes(health.version))throw new TypeError(offline);
     if(el('Message').textContent===help || el('Message').textContent===offline)msg('');
     status(health.busy?'本机 CPU · 忙碌':'本机 CPU · 已就绪',true);
     return health;
@@ -124,8 +139,8 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
   run.onclick=async()=>{
     if(active||!context?.ready)return;
     reset();
-    const [limit,days,samples]=inputs.map(item=>+item.value);
-    const input={symbol:context.symbol,days,samples,bars:context.history.slice(-limit)};
+    const [limit,days,samples,temperature,cut,gate]=inputs.map(item=>+item.value);
+    const input={symbol:context.symbol,days,samples,temperature,repeatable:!!applied,bars:context.history.slice(-limit)};
     const task={controller:new AbortController(),start:Date.now()};
     active=task;controls();msg('正在连接本机 Kronos-base…');
     const report=()=>msg('正在本机计算 '+samples+' 条路径 · 已等待 '+Math.floor((Date.now()-task.start)/1000)+' 秒');
@@ -136,6 +151,12 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
       const health=await ping();
       if(active!==task)return;
       if(health.busy)throw Error('本机正在计算其他任务，请稍后重试。');
+      if(health.version<3){
+        if(temperature!==1||samples>5||applied)throw Error('此参数需要 Windows 助手 v3，请退出旧窗口后升级。');
+        delete input.temperature;delete input.repeatable;
+      }
+      const regime=gate?(applied?.regime??(await indexHistory(task.controller.signal)).get(input.bars.at(-1)[0])):null;
+      if(active!==task)return;
       task.timer=setInterval(report,1000);report();
       const res=await fetch(api+'/predict',{method:'POST',headers:{'Content-Type':'application/json','X-Kronos':'1'},
         body:JSON.stringify(input),signal:AbortSignal.any([task.controller.signal,AbortSignal.timeout(600000)])});
@@ -143,7 +164,8 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
       if(active!==task)return;
       if(!res.ok)throw Error(raw.error||'推演未完成，请查看启动窗口。');
       const result=kronosTools.summarize(raw,input);
-      output={...result,input};choice=samples===1?0:-1;
+      const decision=kronosGrid.signal(input.bars.at(-1)[4],result.avg.at(-1)[3],cut,gate,regime);
+      output={...result,input,decision,cut,gate};choice=samples===1?0:-1;
       el('Paths').replaceChildren();
       for(let i=choice;i<samples;i++){
         const b=document.createElement('button');b.type='button';b.textContent=i<0?'路径均值':'路径 '+(i+1);
@@ -166,7 +188,9 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
     const next=choice<0?avg:paths[choice],base=input.bars.at(-1)[4],end=next.at(-1)[3];
     for(const b of el('Paths').children)b.setAttribute('aria-pressed',String(+b.dataset.path===choice));
     const metric=(label,v)=>'<span>'+label+'<strong class="mono">'+v+'</strong></span>';
-    el('Stats').innerHTML=metric('基准收盘',price(base))+metric('T+'+days+' 模拟收盘',price(end))+
+    const decision=output.decision;
+    el('Stats').innerHTML='<span data-sign="'+decision.sign+'">均值信号<strong>'+
+      (decision.sign?decision.reason:'观望 · '+decision.reason)+'</strong></span>'+metric('基准收盘',price(base))+metric('T+'+days+' 模拟收盘',price(end))+
       metric('模拟变化',percent(end,base))+(paths.length>1?metric('末日样本范围',spread.at(-1).map(price).join(' – ')):'');
     const code=symbol.slice(2),limit=/^[489]/.test(code)?.30:/^(30|68)/.test(code)?.20:/ST/i.test(context.name)?.05:.1;
     const bad=kronosTools.extreme(paths,base,limit);
@@ -230,9 +254,9 @@ function createKronosPanel({$,stockClock,price,indexInstrument,fetchStockHistory
   el('Export').onclick=()=>{
     if(!output)return;
     const {paths,input,avg}=output;
-    const rows=['代码,数据截至,复权,历史根数,模型,路径,未来步,模拟开,模拟高,模拟低,模拟收'];
+    const rows=['代码,数据截至,复权,历史根数,模型,路径,未来步,模拟开,模拟高,模拟低,模拟收,温度,幅度门槛%,大盘过滤,均值方向'];
     const add=(path,name)=>path.forEach((r,i)=>rows.push([input.symbol,input.bars.at(-1)[0],context.adjust==='1'?'前复权':'不复权',
-      input.bars.length,'Kronos-base',name,i+1,...r.map(price)].join(',')));
+      input.bars.length,'Kronos-base',name,i+1,...r.map(price),input.temperature??1,output.cut,output.gate?'MA20':'关闭',output.decision.sign?output.decision.reason:'观望'].join(',')));
     if(paths.length>1)add(avg,'均值');
     paths.forEach((p,j)=>add(p,j+1));
     const a=document.createElement('a');

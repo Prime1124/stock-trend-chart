@@ -69,3 +69,16 @@
 #ktAll tr.kt-pick{background:#142942}
 #ktAll tr:hover{background:#1b324d}
 @media(max-width:650px){#ktPanel{margin:0 10px 10px}#ktPanel .kt-head{gap:7px}#ktPanel .kt-head strong{width:100%}#ktPanel .kt-head label{margin-right:auto}#ktPanel button{min-height:34px}}
+.kt-now{font-size:14px;color:#d3deed;font-weight:600;margin:6px 0;font-variant-numeric:tabular-nums}
+.kt-now[data-sign="1"]{color:#ff9095}
+.kt-now[data-sign="-1"]{color:#6fdbc2}
+.kt-param span{line-height:1.7}
+#ktPanel .kt-card{font-variant-numeric:tabular-nums;line-height:1.75}
+#ktPanel .kt-card .kt-caption>span{font-size:11px}
+#ktPanel .kt-head{row-gap:8px}
+#ktAll table :is(th,td):last-child{position:sticky;right:0;background:#16253b}
+#ktAll table th:last-child{z-index:2}
+#knPaths{max-width:100%;flex-wrap:wrap}
+#knStats [data-sign="1"] strong{color:#ff9095}
+#knStats [data-sign="-1"] strong{color:#6fdbc2}
+@media(max-width:480px){#ktPanel .kt-card{padding:10px}#ktPanel .kt-param{gap:5px}#ktPanel .kt-head label{flex-wrap:wrap}}

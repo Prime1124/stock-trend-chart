@@ -3,7 +3,6 @@
 import datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -41,6 +40,13 @@ def sessions(last, count):
     return days
 
 
+def temperature(payload):
+    t = payload.get("temperature", 1.0)
+    if type(t) not in (float, int) or t not in (0.5, 0.8, 1.0, 1.2):
+        raise ValueError
+    return t
+
+
 def validate(payload):
     if not isinstance(payload, dict):
         raise ValueError
@@ -53,13 +59,21 @@ def validate(payload):
         type(horizon) is not int
         or horizon not in (5, 10, 20)
         or type(count) is not int
-        or count not in (1, 3, 5)
+        or count not in (1, 3, 5, 10, 20)
+        or type(payload.get("repeatable", False)) is not bool
     ):
         raise ValueError
     if not isinstance(bars, list) or len(bars) not in (60, 120, 240, 400):
         raise ValueError
     validate_bars(bars)
-    return code, horizon, count, bars
+    return (
+        code,
+        horizon,
+        count,
+        bars,
+        temperature(payload),
+        payload.get("repeatable", False),
+    )
 
 
 def validate_backtest(payload):
@@ -77,7 +91,7 @@ def validate_backtest(payload):
     if not 0 <= len(bars) - history <= 5 * stride or (len(bars) - history) % stride:
         raise ValueError
     validate_bars(bars)
-    return symbol, bars, history, stride
+    return symbol, bars, history, stride, temperature(payload)
 
 
 def validate_bars(bars):
@@ -105,49 +119,30 @@ def validate_bars(bars):
 
 def load_engine(cache):
     import torch
-    import pandas as pd
-    from model import KronosTokenizer, Kronos, KronosPredictor
+    from model import KronosTokenizer, Kronos
+    from rolling import evaluate
 
-    torch.set_num_threads(min(4, max(1, (os.cpu_count() or 2) // 2)))
+    torch.set_num_threads(min(4, max(1, ((os.cpu_count() or 2) + 1) // 2)))
     tokenizer = KronosTokenizer.from_pretrained(
         str(cache / "Kronos-Tokenizer-base")
     ).eval()
     model = Kronos.from_pretrained(str(cache / "Kronos-base")).eval()
-    predictor = KronosPredictor(model, tokenizer, device="cpu", max_context=512)
 
-    @torch.inference_mode()
     def predict(args):
-        symbol, days, count, bars = args
-        frame = pd.DataFrame(
-            bars, columns=["date", "open", "high", "low", "close", "volume"]
+        symbol, days, count, bars, temp, repeatable = args
+        return evaluate(
+            tokenizer,
+            model,
+            sessions,
+            symbol,
+            bars,
+            len(bars),
+            1,
+            temp,
+            preview=(days, count, repeatable),
         )
-        xt = pd.to_datetime(frame.pop("date"))
-        yt = pd.to_datetime(pd.Series(sessions(bars[-1][0], days)))
-        frames = predictor.predict_batch(
-            [frame] * count,
-            [xt] * count,
-            [yt] * count,
-            days,
-            T=1.0,
-            top_p=0.9,
-            sample_count=1,
-            verbose=False,
-        )
-        paths = []
-        for one in frames:
-            path = []
-            for o, h, l, c in one[["open", "high", "low", "close"]].values.tolist():
-                if not all(math.isfinite(v) and v > 0 for v in (o, h, l, c)):
-                    raise ValueError("invalid model output")
-                path.append([o, max(h, o, c, l), min(l, o, c, h), c])
-            if len(path) != days:
-                raise ValueError("insufficient output")
-            paths.append(path)
-        return dict(engine="Kronos-base", symbol=symbol, asof=bars[-1][0], paths=paths)
 
     def backtest(args):
-        from rolling import evaluate
-
         return evaluate(tokenizer, model, sessions, *args)
 
     return predict, backtest
@@ -212,8 +207,8 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 dict(
                     engine="Kronos-base",
-                    version=2,
-                    backtest=1,
+                    version=3,
+                    backtest=2,
                     busy=self.server.busy.locked(),
                 ),
             )

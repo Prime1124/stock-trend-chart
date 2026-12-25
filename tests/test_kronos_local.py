@@ -37,9 +37,23 @@ class RollingRequest(unittest.TestCase):
             for stride in range(1, 6):
                 obj = dict(symbol='0.001696', history=hist, stride=stride,
                            bars=rows[:hist+5*stride])
-                self.assertEqual(validate_backtest(obj)[2:], (hist, stride))
+                self.assertEqual(validate_backtest(obj)[2:4], (hist, stride))
         for patch in [dict(stride=True),dict(stride=0),dict(stride=6),
                       dict(history=399),dict(bars=rows),dict(bars=rows[:402]),
                       dict(bars=rows[:399]),dict(symbol='x')]:
             with self.assertRaises(ValueError):
                 validate_backtest({**obj, **patch})
+
+    def test_grid(self):
+        from server import validate_backtest
+        bars = [[d,10,12,9,11,5000] for d in sessions('2026-01-02',60)]
+        common=dict(symbol='0.001696',bars=bars)
+        for temp in (0.5,0.8,1,1.2):
+            for count in (5,10,20):
+                self.assertEqual(validate(dict(common,days=5,samples=count,temperature=temp,repeatable=True))[4:],(temp,True))
+            self.assertEqual(validate_backtest(dict(common,history=60,stride=1,temperature=temp))[-1],temp)
+        for bad in (True,0,2,'0.8',float('nan')):
+            with self.assertRaises(ValueError):
+                validate(dict(common,days=5,samples=20,temperature=bad))
+            with self.assertRaises(ValueError):
+                validate_backtest(dict(common,history=60,stride=1,temperature=bad))
