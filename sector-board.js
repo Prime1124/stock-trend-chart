@@ -66,12 +66,53 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
       ' 只</summary>' + entries.slice(4).join('') + '</details>' : '');
   }
 
+  const scores=sectorStrength.create(async(symbol,signal)=>{
+    try {
+      const quote=await publicTencentHistory(symbol,12,false,AbortSignal.any([signal,AbortSignal.timeout(3000)]));
+      return quote.rows;
+    } catch {
+      signal.throwIfAborted();
+      const days=await publicSinaHistory(symbol,12,signal);
+      return days.map(r=>[r.day,r.open,r.close,r.high,r.low,r.volume]);
+    }
+  },stockClock,()=>localStorage);
+  const byStrength=()=>el('Sort').value==='score';
+  let displayed=[];
+  el('Explain').onclick=()=>{
+    const rules=el('Rules');
+    rules.hidden=!rules.hidden;
+    el('Explain').setAttribute('aria-expanded',String(!rules.hidden));
+    el('Explain').textContent=rules.hidden?'评分规则':'收起规则';
+  };
+  function strengthCell(item) {
+    const s=item.strength;
+    if (!s || s.score==null) return '<small>'+esc(s?.reason || (item.cached?'旧缓存无评分':'行情不足，暂不评分'))+'</small>';
+    const score=Number(s.score), stars=Number(s.stars);
+    const word=item.cached?'缓存':s.available<100?'暂评':'综合';
+    const level=score>=75?'hot':score>=45?'mid':'low';
+    const label=word+' · '+s.available+' 分可用'+(s.intraday?' · 盘中':'')+(s.complete?'':' · 待积累');
+    const parts=s.parts.map(p=>{
+      const value=p.points==null?'—':p.points;
+      return '<div class="ls-part"><div>'+esc(p.label)+'<b>'+esc(value)+' / '+esc(p.available||p.weight)+'</b></div>'+
+        '<small>'+esc(p.text)+'</small></div>';
+    }).join('');
+    const days=[...s.prior,{date:item.date,value:s.base}].map(p=>
+      '<div><b>'+esc(p.value??'—')+'</b><i style="height:'+Math.max(1,Number(p.value)*.35)+'px"></i><small>'+esc(p.date.slice(5))+'</small></div>').join('');
+    return '<div class="ls-score" data-level="'+level+'"><div class="ls-line"><strong>'+score+'</strong>'+
+      '<span class="ls-stage">'+esc(s.stage)+'</span><span class="ls-stars" aria-label="关注 '+stars+' 星">'+
+      '★'.repeat(stars)+'<span>'+'☆'.repeat(5-stars)+'</span></span></div>'+
+      '<div class="ls-meter"><i style="width:'+score+'%"></i></div><small>'+esc(label)+'</small>'+
+      '<details><summary>评分明细</summary><p>'+esc(s.why)+'</p>'+
+      '<div class="ls-tape">'+days+'</div><small>单日强度 · 不含连续项，横线表示缺记录</small>'+parts+
+      '<div class="ls-sum">'+esc(s.raw)+' / '+esc(s.available)+' × 100 ≈ '+score+' 分</div></details></div>';
+  }
+
   function matrix(items) {
     const heights = [...new Set(items.flatMap(item => (item.up || []).map(row => row.lbc).filter(n => n > 1)))].sort((a, b) => b - a);
     const target = el('Matrix');
     const expanded = new Set([...target.querySelectorAll('details[open]')].map(d => d.closest('td').dataset.key));
     const tr = (title, css, cell) => '<tr class="' + css + '"><th scope="row">' + title +
-      '</th>' + items.map(item => '<td data-key="' + esc(item.board.id + '/' + title) + '">' + cell(item) + '</td>').join('') + '</tr>';
+      '</th>' + items.map(item => '<td data-key="' + esc(item.board.feed + '/' + item.board.id + '/' + title) + '">' + cell(item) + '</td>').join('') + '</tr>';
     const heading = item => {
       const board = item.board;
       const title = kind === 'theme' && item.position && !item.cached ? '第 ' + item.position + ' 名 · ' + board.name : board.name;
@@ -87,6 +128,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     };
     target.innerHTML = '<table class="leaders-table" style="min-width:' + (76 + items.length * 205) + 'px"><thead><tr><th scope="col">板块</th>' +
       items.map(heading).join('') + '</tr></thead><tbody>' +
+      tr('强度', 'ls-row', strengthCell) +
       (items.some(i=>i.board.feed === 'xgb') ? tr('催化', '', i => esc(i.board.description || '—')) : '') +
       tr('龙头', 'leaders-role', i => role(i, true)) + tr('中军', 'leaders-core', i => role(i, false)) +
       (heights.length ? heights.map(n => tr(n + ' 连板', '', i => ladder(i, i.up, row => row.lbc === n))).join('') :
@@ -101,6 +143,8 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     p.className = 'dash-empty leaders-empty';
     p.textContent = text;
     el('Matrix').replaceChildren(p);
+    displayed=[];
+    el('Scope').textContent=text;
   }
 
   const feeds = createLeaderFeeds({sectorQuotes,topicPool,rank,themePools});
@@ -115,7 +159,8 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
   }
   function visibleRows() {
     const term=el('Search').value.trim().toLowerCase();
-    const matches=catalog.filter(({board:b})=>b.name.toLowerCase().includes(term) || String(b.id).toLowerCase().includes(term));
+    const list=kind==='theme' ? sectorStrength.order(catalog,byStrength()) : catalog;
+    const matches=list.filter(({board:b})=>b.name.toLowerCase().includes(term) || String(b.id).toLowerCase().includes(term));
     const pages=Math.ceil(matches.length/size);
     page=Math.max(0,Math.min(page,pages-1));
     el('Page').textContent=matches.length+' 个板块'+(pages?' · '+(page+1)+' / '+pages+' 页':'');
@@ -144,7 +189,15 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     notice(notes.join(' '),stale || offline || loading);
     el('Status').textContent=[source,dates.length?'行情日 '+dates.join(' / '):'',loading?'更新中…':offline?'历史缓存':
       stockMarketOpen()?'盘中每 15 秒检查':'休市时暂停轮询',...warnings].filter(Boolean).join(' · ');
-    if (rows.length) matrix(rows);
+    if (rows.length) {
+      displayed=rows;
+      const set=kind==='theme'?catalog:rows;
+      const valid=set.filter(i=>!i.cached && i.strength?.score!=null);
+      const area=kind==='theme'?'候选范围':'仅本页比较';
+      el('Scope').textContent=offline?'历史快照 · 不参与新排名':area+' · '+valid.length+' / '+set.length+' 个可评'+
+        (valid.some(i=>i.strength.available<100)?' · 暂评按可用项折算':'')+' · 星级仅供复盘';
+      matrix(kind==='theme' || !byStrength()?rows:sectorStrength.order(rows,true));
+    }
     else message(offline?'缓存中没有匹配的板块，请联网刷新。':'没有匹配的板块，请更换搜索词。');
   }
   function recover(items,previous) {
@@ -163,6 +216,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     const previous=cache.read(kind);
     const fetchList=reloadList || !catalog.length;
     el('Refresh').disabled=true;
+    el('Sort').disabled=true;
     el('Status').textContent='正在更新'+(kind==='theme'?'今日题材':'板块行情')+'…';
     if (fetchList && !catalog.length && previous.length) {
       catalog=previous;
@@ -179,9 +233,11 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
             if (!signal.aborted) el('Status').textContent=text;
           });
           signal.throwIfAborted();
-          catalog=recover(items,previous);
-          let position=0;
-          for (const item of catalog) if (!item.cached && item.count) item.position=++position;
+          const next=recover(items,previous);
+          el('Status').textContent='正在核对中军量能与交易日…';
+          await scores.enrich(next,signal);
+          signal.throwIfAborted();
+          catalog=next;
           cache.save(kind,catalog);
         } else {
           const boards=await sectorQuotes.list(kind,signal);
@@ -197,6 +253,8 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
         const items=await Promise.all(rows.map(({board})=>feeds.full(board,signal,poolsFor)));
         signal.throwIfAborted();
         rows=recover(items,previous);
+        await scores.enrich(rows,signal);
+        signal.throwIfAborted();
         cache.save(kind,rows);
       }
       describe(rows);
@@ -217,6 +275,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
         if (fetchList) lastRead=Date.now();
         request=null;
         el('Refresh').disabled=false;
+        el('Sort').disabled=false;
       }
     }
   }
@@ -232,12 +291,20 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
     if (kind===tab.dataset.leadersKind) return;
     clearTimeout(searchTimer);
     kind=tab.dataset.leadersKind;
+    el('Sort').options[0].textContent=kind==='theme'?'强度优先':'本页强度优先';
+    el('Sort').options[1].textContent=kind==='theme'?'涨停家数优先':'目录顺序';
     tabs.forEach(button=>button.setAttribute('aria-pressed',button===tab));
     page=0;
     catalog=[];
     el('Search').value='';
     refresh();
   });
+  el('Sort').onchange=()=>{
+    if (!displayed.length) return;
+    if (kind==='theme') page=0;
+    describe(kind==='theme'?visibleRows():displayed);
+    el('Matrix').scrollLeft=0;
+  };
   el('Prev').addEventListener('click',()=>{page--; redraw();});
   el('Next').addEventListener('click',()=>{page++; redraw();});
   el('Search').addEventListener('input',()=>{

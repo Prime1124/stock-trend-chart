@@ -29,3 +29,29 @@
 .leaders-notice{margin:0 0 12px;padding:10px 14px;background:#15273d;border-left:3px solid #78b2fc;color:#bed9fa;font-size:13px;line-height:1.65;border-radius:4px}
 .leaders-notice[data-stale="true"]{background:#2c261d;border-color:#efb75d;color:#ffda98}
 .leaders-table th small.leaders-stale{color:#ffcf85}
+#leadersSort{font-size:13px;max-width:100%;padding:6px 9px}
+.ls-band{display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap;padding:8px 16px 11px;color:#9eb2c9;font-size:12px}
+.ls-band strong{color:#dae7f7;font-size:13px}
+.ls-band button{margin-left:auto}
+.ls-rules:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;padding:14px 16px;background:#0e1826;border-top:1px solid #28384b;font-size:12px;line-height:1.65;color:#afbed2}
+.ls-rules b{display:block;color:#e3ebf8}
+.ls-row td{background:#111f30}
+.ls-score{--ls:#92abc6;font-variant-numeric:tabular-nums}
+.ls-score[data-level=hot]{--ls:#ff9982}
+.ls-score[data-level=mid]{--ls:#f3c16d}
+.ls-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ls-line strong{font-size:26px;line-height:1;color:var(--ls);letter-spacing:-.5px}
+.ls-stage{color:#dbe6f5;font-weight:600;font-size:12px}
+.ls-stars{color:#ffc572;font-size:12px;white-space:nowrap;margin-left:auto}
+.ls-stars span{color:#405069}
+.ls-meter{height:4px;background:#2c3e53;margin:9px 0 6px;border-radius:6px;overflow:hidden}
+.ls-meter i{display:block;height:100%;background:var(--ls);border-radius:6px}
+.ls-score details p{color:#d2deee;margin:7px 0}
+.ls-part{margin:6px 0;border-bottom:1px solid #2b3b50;padding:3px 0 6px}
+.ls-part b{float:right;color:#dfeaff}
+.ls-sum{color:#ffc572;margin-top:8px}
+.ls-tape{margin:8px 0 4px;display:flex;align-items:end;gap:3px}
+.ls-tape div{text-align:center;min-width:0;flex:1;font-size:11px}
+.ls-tape i{display:block;background:#648fc1;width:55%;margin:2px auto 0;max-width:30px}
+.ls-tape div:last-child i{background:var(--ls)}
+@media(max-width:700px){.ls-band{padding:6px 10px 10px}.ls-band span{order:3;width:100%}#leadersSort{max-width:45%}.ls-line{gap:5px}}
