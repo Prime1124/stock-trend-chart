@@ -26,3 +26,6 @@
 .leaders-table .leaders-none{color:#8496ac;font-size:12px}
 .leaders-method{padding:8px 16px 12px;border-top:1px solid #28384b}
 @media(max-width:700px){.leaders-controls{gap:8px;padding:10px}.leaders-pages{margin-left:0}.leaders-table th,.leaders-table td{padding:9px}.leaders-table th:first-child{width:60px}#leadersSearch{flex:1;min-width:105px}.leaders-pages{width:100%}.leaders-pages span{margin-right:auto}}
+.leaders-notice{margin:0 0 12px;padding:10px 14px;background:#15273d;border-left:3px solid #78b2fc;color:#bed9fa;font-size:13px;line-height:1.65;border-radius:4px}
+.leaders-notice[data-stale="true"]{background:#2c261d;border-color:#efb75d;color:#ffda98}
+.leaders-table th small.leaders-stale{color:#ffcf85}

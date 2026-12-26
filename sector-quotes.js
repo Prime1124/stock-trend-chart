@@ -45,18 +45,27 @@ function createSectorQuotes(readSinaFunds) {
     return symbols;
   }
 
-  async function members(id, signal) {
+  async function members(id, signal, backup) {
     const symbols = await readMembership(id, signal);
+    async function batch(codes) {
+      try {
+        const rows = await publicTencentQuotes(codes, signal);
+        if (new Set(rows.map(r=>r.symbol)).size !== codes.length) throw new Error('腾讯成分股行情未返回完整');
+        return rows;
+      } catch (e) {
+        signal.throwIfAborted();
+        if (!backup) throw e;
+        return backup(codes, signal);
+      }
+    }
     const batches = [];
-    for (let i = 0; i < symbols.length; i += 200) batches.push(publicTencentQuotes(symbols.slice(i, i + 200), signal));
-    const rows = (await Promise.all(batches)).flat();
-    if (rows.length !== symbols.length) throw new Error('腾讯成分股行情未返回完整');
-    return rows.map(row => {
+    for (let i = 0; i < symbols.length; i += 200) batches.push(batch(symbols.slice(i, i + 200)));
+    return (await Promise.all(batches)).flat().map(row => {
       const stamp = Number.isFinite(row.at) ? new Date(row.at + 8 * 3600000).toISOString() : '';
       return {
         symbol: publicTicker(row.symbol), code: row.symbol.slice(2), name: row.name,
         price: row.price, change: row.changePercent, amount: row.amount, floatCap: row.floatCap,
-        date: stamp.slice(0, 10), time: stamp.slice(11, 19)
+        date: stamp.slice(0, 10), time: stamp.slice(11, 19), source: row.source || '腾讯'
       };
     });
   }
