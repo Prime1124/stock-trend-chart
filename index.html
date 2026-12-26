@@ -946,7 +946,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <button type="button" class="dash-button" id="knRun" disabled>开始 AI 推演</button>
       <button type="button" class="dash-button" id="knStop" hidden>停止等待</button>
       <button type="button" class="dash-button" id="knTest">检查连接</button>
-      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 助手 v3.1 ↓</a>
+      <a id="knZip" href="./Kronos-Base-Windows-x64.zip" download>下载 Windows 助手 v3.2 ↓</a>
     </div>
     <div class="kn-source"><span id="knSource">等待股票或指数日线</span><a id="knLocal" href="http://127.0.0.1:17635/?view=stock" target="_blank" rel="noopener noreferrer">打开本机页面 ↗</a></div>
     <p id="knMessage" role="status"></p>
@@ -981,7 +981,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         </details>
       </div>
       <details id="ktHelp"><summary>推荐如何计算</summary>
-        <p>启动 Windows 助手 v3 或 v3.1 后输入股票或指数代码。首次完整回测可能需要数十分钟，可暂停续算或手动推演。完成首轮回测后逐步显示候选。行情更新、切换复权口径或更换样本方案会重新计算。</p>
+        <p>启动 Windows 助手 v3 或更新版本 后输入股票或指数代码。首次完整回测可能需要数十分钟，可暂停续算或手动推演。完成首轮回测后逐步显示候选。行情更新、切换复权口径或更换样本方案会重新计算。</p>
         <p>历史日 K 取 60、120、240、400 根，分别预测 5、10、20 个交易日。A1 比较温度 0.5、0.8、1、1.2，A4 比较同批前 5、10、20 条路径的平均收盘价。<span id="ktRules"></span>A6 按预测变化幅度的绝对值过滤，A7 按预测当日收盘与均线判断，高于 20 日均线仅接受看涨，低于均线仅接受看跌，持平或冲突时观望。可组合 A6 和 A7，指数历史不足时跳过 A7。</p>
         <p>按当前复权口径加载最多 720 根已收盘日 K。每个预测日只使用截至当日的行情，起点从 2025-09-10 起，每隔 1 至 5 根取样。选参期最后一笔 20 日结果在验证期开始前已知。验证期最后一个预测起点距离最新收盘 20 根。历史除权、分红、停牌和行情修订可能影响统计。</p>
         <p>各期限仅按选参数据排名，需至少三分之一的日期有有效信号，且无无效价格。综合分为（命中数 − 有效数 × 0.5）÷ √［（有效数 ＋ 10）× 总日期数］，降低小样本高分的权重。同分优先有效数较多、价格误差较小的组合。验证数据不参与排名。方向持平、观望或无效的日期不计命中率。覆盖率为有效数除以总日期数。</p>
@@ -996,7 +996,8 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
       <p id="knWarning"></p>
     </section>
     <details id="knHelp"><summary>首次使用与计算说明</summary>
-      <p>在线网站可沿用已启动的 v3 助手。如需使用新版本机页面，请更新至 v3.1。Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。升级时请先退出旧窗口并解压到新文件夹，可复用模型缓存。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
+      <p>v3.2 每次启动前自动检查网站更新，检查失败时继续使用本机网页。已安装 v3 或 v3.1 的用户可<a href="./Kronos-Web-Upgrade-v3.zip" download>下载自动更新升级包</a>，先退出旧助手，再将压缩包内全部文件解压至原启动器目录，覆盖同名文件。无需替换 www 或重新下载模型。</p>
+      <p>Windows 10/11 x64 电脑下载并完整解压 ZIP 到较短路径。升级时请先退出旧窗口并解压到新文件夹，可复用模型缓存。双击 Start-Kronos.cmd，首次需联网下载约 682 MB 的运行依赖与权重，预留 3 GB。显示已就绪后保持窗口打开。无需安装 Python 或配置显卡。</p>
       <p>启动器会打开本机版网站。在线版连接时，浏览器可能提示允许访问本地网络。如果连接失败，请在运行模型的电脑上打开本机页面。手机不能直接调用电脑的本机地址。</p>
       <p>回测结束自动计算三个候选的当前信号。应用参数后点击开始 AI 推演，可查看对应路径。按当前口径使用已结束的日 K，指数使用原始点位，跳过盘中当日数据。日线成交量由手换算为股，成交额由模型按均价估算。T+N 表示第 N 根模拟日 K，时间特征按工作日、2026 年已知休市日及元旦近似，未覆盖全部假期及个股停牌。</p>
       <p>Top-P 固定 0.9。应用的组合按日期固定随机种子，手动更改设置后重新随机采样。方向与过滤始终按全部所选路径的均值判断。均值按各路径同一步的开高低收分别计算，阴影表示样本收盘价的最小至最大范围。高低价按四价极值整理。结果可能违反实际交易限制，仅作情景参考，不是胜率或交易建议。</p>

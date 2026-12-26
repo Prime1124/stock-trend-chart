@@ -213,6 +213,14 @@ class Handler(BaseHTTPRequestHandler):
                 ),
             )
         name = urlsplit(self.path).path[1:] or "index.html"
+        # A second Start-Kronos invocation can refresh www while the engine runs.
+        # Replace the in-memory snapshot only when opening the homepage.
+        if name == "index.html" and hasattr(self.server, "www"):
+            with self.server.site_lock:
+                try:
+                    self.server.assets = load_site(self.server.www)
+                except (OSError, KeyError):
+                    pass  # Keep the prior snapshot if the directory is being swapped.
         if name not in self.server.assets:
             return self.reply(404)
         mime = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}.get(
@@ -268,13 +276,27 @@ class Handler(BaseHTTPRequestHandler):
             self.server.busy.release()
 
 
+def load_site(www):
+    assets = {
+        p.name: p.read_bytes()
+        for p in www.iterdir()
+        if p.is_file() and not p.is_symlink() and p.suffix in (".html", ".js", ".css", ".json")
+    }
+    # Keep the local files byte-for-byte comparable with GitHub. Downloads
+    # and the separate replay site still belong on the public website.
+    assets["index.html"] = re.sub(
+        rb'href="\./([^"]+\.zip|replay/)"',
+        rb'href="https://prime1124.github.io/stock-trend-chart/\1"',
+        assets["index.html"],
+    )
+    return assets
+
+
 def serve(cache, www, launch=False):
     with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
-        server.assets = {
-            p.name: p.read_bytes()
-            for p in www.iterdir()
-            if p.is_file() and p.suffix in (".html", ".js", ".css", ".json")
-        }
+        server.www = www
+        server.site_lock = threading.Lock()
+        server.assets = load_site(www)
         server.busy = threading.Lock()
         print("正在载入 Kronos-base …")
         server.engine, server.backtest = load_engine(cache)

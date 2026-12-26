@@ -1,6 +1,6 @@
-Kronos-base v3.1  |  Windows 10 / 11 · x64 CPU 版
+Kronos-base v3.2  |  Windows 10 / 11 · x64 CPU 版
 
-1. 升级时请先退出旧窗口，请将 v3.1 解压到新文件夹，原有模型缓存可以复用。将 ZIP 完整解压到短路径（例如 D:\Kronos）。双击 Start-Kronos.cmd。不要双击 runtime 下的 python.exe。
+1. 升级时请先退出旧窗口，请将 v3.2 解压到新文件夹，原有模型缓存可以复用。将 ZIP 完整解压到短路径（例如 D:\Kronos）。双击 Start-Kronos.cmd。不要双击 runtime 下的 python.exe。
 2. 首次运行会下载约 682 MB，包括 Python 依赖 256 MB 和模型、分词器约 425 MB。请在系统盘预留 3 GB。无需管理员权限、Git 或另装 Python。
 3. 出现“已就绪”后自动打开个股及指数推演。若未自动打开，可访问
    http://127.0.0.1:17635/?view=stock&symbol=0.001696&kronos=1
@@ -15,7 +15,9 @@ Kronos-base v3.1  |  Windows 10 / 11 · x64 CPU 版
    https://aka.ms/vs/17/release/vc_redist.x64.exe
    本启动包不含数字签名。请从本人确认的仓库下载，并核对发布的 SHA-256。
 9. 手工下载权重时，分别将两个 model.safetensors 放入缓存目录下的 Kronos-base 和 Kronos-Tokenizer-base 文件夹。请勿改名或混用。依赖安装错误可退出所有助手，移走缓存内的 cpu- 开头目录再启动。卸载可删除解压目录和上述专用缓存。
-10. 在线网站兼容 v3 助手，v3.1 更新内置网站。行情仍需联网。本地页面随压缩包发布。若网站有更新，可重新下载启动包，之前的模型缓存可复用。
+10. v3 和 v3.1 用户可先按 Ctrl+C 退出旧助手，再将 Kronos-Web-Upgrade-v3.zip 的全部文件解压至原来的 Start-Kronos.cmd 所在目录，替换同名文件。这个小包仅用于升级，不能单独运行。首次使用或更早版本请下载完整包。
+11. 从 v3.2 起，双击 Start-Kronos.cmd 会先检查 Prime1124/stock-trend-chart 的 main 分支，使用 GitHub 文件清单校验网页。主接口不可用时尝试 GitHub Pages 的发布清单。只同步网站根目录的 index.html、JS、CSS 和 JSON，不更新启动程序、模型和依赖。启动目录需要可写。正在运行时再次双击同一目录的启动器也会检查并打开网页，原有标签页请刷新。
+12. 更新失败或没有网络时继续使用本机网页。在线行情仍需联网。同步成功后，旧版网页保存在 .kronos-web-previous。请将自行编辑的文件另存，www 由启动器管理。若要暂时跳过更新，请先退出助手，将 web_update.py 改名为 web_update.py.off，恢复原名即可重新启用自动更新。
 
 代码来源 https://github.com/shiyu-coder/Kronos （MIT，见 model/LICENSE）
 模型 https://huggingface.co/NeoQuasar/Kronos-base
