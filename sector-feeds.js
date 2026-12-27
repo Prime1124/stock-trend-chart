@@ -102,9 +102,11 @@ function createLeaderFeeds({sectorQuotes, topicPool, rank, themePools}) {
     });
   }
 
-  async function full(board, signal, poolsFor, expected) {
+  async function full(board, signal, poolsFor, expected, screen=false) {
     try {
-      const members = await sectorQuotes.members(board.id, signal, alternativeQuotes);
+      const quotes = await sectorQuotes.members(board.id, signal, alternativeQuotes);
+      // The historical screen covers Shanghai and Shenzhen only. Never cache its universe.
+      const members = screen ? quotes.filter(q=>/^(sh6|sz[03])\d{5}$/.test(q.symbol)) : quotes;
       signal.throwIfAborted();
       const date = members.reduce((last,r)=>r.date>last ? r.date : last, '');
       if (!date || (expected && date !== expected)) throw Error('未取得同日行情');
@@ -112,6 +114,7 @@ function createLeaderFeeds({sectorQuotes, topicPool, rank, themePools}) {
       const pools = await poolsFor(date);
       const row = rank(board, members, date, pools);
       if (!row.count) throw Error('暂无有效成交');
+      if (screen) row.members=members;
       return row;
     } catch (e) {
       signal.throwIfAborted();

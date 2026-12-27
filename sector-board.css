@@ -55,3 +55,71 @@
 .ls-tape i{display:block;background:#648fc1;width:55%;margin:2px auto 0;max-width:30px}
 .ls-tape div:last-child i{background:var(--ls)}
 @media(max-width:700px){.ls-band{padding:6px 10px 10px}.ls-band span{order:3;width:100%}#leadersSort{max-width:45%}.ls-line{gap:5px}}
+
+/* Industry resonance screener */
+#rxPanel{margin:0 0 16px;padding:0;font-size:13px;color:#c4d2e4;font-variant-numeric:tabular-nums}
+.rx>summary{padding:13px 16px;cursor:pointer;display:flex;align-items:center;gap:10px;background:linear-gradient(102deg,#162b36,#132031);border-radius:12px;flex-wrap:wrap}
+.rx>summary::-webkit-details-marker{display:none}
+.rx>summary strong{color:#a1ebdc;font-size:15px}
+.rx>summary span{font-size:12px}
+.rx-ref{padding-left:10px;border-left:1px solid #485a73}
+.rx>summary b{color:#a6c7ff;margin-left:auto;font-size:12px}
+.rx>summary b:after{content:"展开筛选与回测  ﹀"}
+.rx[open]>summary b:after{content:"收起  ︿"}
+.rx-body{padding:14px 16px}
+.rx-head,#rxMarket{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.rx .dash-subnav{margin:0}
+#rxMarket{margin:12px 0 5px;justify-content:flex-start}
+.rx-pass,.rx-badge,.rx-group{color:#8ae1d1}
+.rx-wait,.rx-R1{color:#ffcb81}
+#rxStatus,.rx-note,.rx small{color:#a4b5ca;font-size:12px;line-height:1.65}
+#rxStatus{margin-top:8px}
+#rxProgress{width:100%;height:6px;accent-color:#80deca}
+#rxFilter{margin:12px 0 8px}
+#rxList{max-height:440px;overflow:auto;scrollbar-width:thin}
+.rx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px}
+.rx-grid article{padding:10px 12px;background:#132033;border:1px solid #293b53;border-radius:9px;line-height:1.9;font-size:12px}
+.rx-grid .table-stock{font:inherit;font-size:14px;font-weight:600;color:#edf4ff;border:0;padding:0;background:none;cursor:pointer}
+.rx-grid .table-stock:hover{text-decoration:underline}
+.rx-entry{border-top:1px solid #29394d;margin-top:5px;padding-top:4px}
+.rx-group{display:block;padding:8px 0}
+.rx-badge{display:inline-block;background:#1c393e;border-radius:4px;padding:1px 6px;line-height:1.55;font-size:12px;font-weight:600;margin-right:4px;white-space:nowrap}
+.rx-R1{background:#40332a;color:#ffd08c}
+.rx-R2{background:#303355;color:#c7c0ff}
+.rx-R3{background:#233d60;color:#accfff}
+.rx-120Q2{background:#273247;color:#becde1}
+.rx-record{border-top:1px solid #29394d;margin:15px 0 8px;padding-top:13px}
+.rx-record h3{color:var(--text)}
+.rx th,.rx td{padding:8px 10px;text-align:right;border-bottom:1px solid #263448}
+.rx th:first-child{text-align:left}
+.rx thead th{color:#a6b7cd;background:#162235;font-size:12px}
+.rx table{width:100%;border-collapse:collapse}
+.rx tbody th{font-weight:500;color:#ecf3ff}
+.rx tbody small{display:block}
+.rx tbody tr:hover{background:#162638}
+.rx tbody tr:last-child{background:#131f31}
+.rx-up{color:var(--up)}
+.rx-down{color:var(--down)}
+.rx td span{color:#647893}
+.rx-note{margin:9px 0}
+@media(max-width:850px){
+ .rx td b{display:block}
+ .rx td span{display:none}
+ .rx th,.rx td{padding:7px 4px}
+ .rx-body{padding:12px}
+}
+@media(max-width:650px){
+ .rx>summary span{display:none}
+ .rx table,.rx tbody{display:block}
+ .rx thead{display:none}
+ .rx tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #2b3a51;padding:8px 2px}
+ .rx tbody th,.rx tbody td{border:0;text-align:left;padding:3px;font-size:12px}
+ .rx tbody th{grid-column:1/3}
+ .rx tbody td:nth-child(2){text-align:right}
+ .rx td:nth-child(n+3):before{display:block;color:#92a7c0;font-size:11px}
+ .rx td:nth-child(3):before{content:"买入后 1 天"}
+ .rx td:nth-child(4):before{content:"买入后 3 天"}
+ .rx td:nth-child(5):before{content:"买入后 5 天"}
+ .rx-grid article{padding:8px}
+ .rx .dash-button{max-width:100%;padding:6px 7px}
+}
