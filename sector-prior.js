@@ -96,6 +96,16 @@ const sectorPrior=(()=>{
         for (const q of pool) if (/^[036]\d{5}$/.test(q.c)) codes.add(q.c);
       }
     }
+    // A first listing or a long suspension can make the provider reject a
+    // whole request. Query those names separately over a wider window. Keep
+    // only sessions before the signal, even when the listing is confirmed on it.
+    const special=new Set();
+    for (const row of rows) for (const q of row.members) {
+      if (codes.has(q.code) && ((q.date && q.date!==row.date) ||
+          ('amount' in q && !(q.amount>0)) || /^N/.test(q.name))) special.add(q.code);
+    }
+    const wideEnd=calendar.at(-1);
+    const wideStart=new Date(Date.parse(wideEnd)-100*86400000).toISOString().slice(0,10);
     const series=new Map();
     const start=calendar.at(-14) || calendar[0],end=dates[1];
     // Pace the bulk endpoint and retry only missing symbols. Parallel bursts
@@ -103,29 +113,32 @@ const sectorPrior=(()=>{
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const deadline=Date.now()+100000;
     let empty=0;
-    for (const [size,delay] of [[175,0],[165,3000],[145,4500],[120,6500]]) {
+    for (const [size,delay] of [[175,0],[55,2000],[15,2500],[4,3000],[1,3000]]) {
       if (series.size===codes.size) break;
-      const pending=[...codes].filter(code=>!series.has(code));
+      const pending=[...codes].filter(code=>!series.has(code) && !special.has(code)).sort();
+      const isolated=[...special].filter(code=>!series.has(code));
       if (Date.now()>deadline || empty>=6) break;
       if (delay) {
-        note('正在重试缺失的历史行情 · '+pending.length+' 只',series.size,codes.size);
+        note('正在重试缺失的历史行情 · '+(pending.length+isolated.length)+' 只',series.size,codes.size);
         await pause(delay);
       }
-      while (pending.length && Date.now()<deadline && empty<6) {
+      while ((pending.length || isolated.length) && Date.now()<deadline && empty<6) {
         signal.throwIfAborted();
-        const batch=pending.splice(0,size),started=Date.now();
-        const payload=await load(batch,start,end,signal);
+        const wide=isolated.length>0;
+        const batch=wide?isolated.splice(0,Math.min(size,delay?1:25)):pending.splice(0,size);
+        const from=wide?wideStart:start,to=wide?wideEnd:end,started=Date.now();
+        const payload=await load(batch,from,to,signal);
         signal.throwIfAborted();
         for (const item of payload) {
           const code=String(item?.code).replace(/^cn_/,'');
           if (!batch.includes(code)) continue;
-          const bars=parse(item,start,end);
-          if (bars) series.set(code,bars);
+          const bars=parse(item,from,to);
+          if (bars) series.set(code,bars.filter(b=>b.date<=end));
         }
         note('自动补算 '+dates.join('、')+' 行业评分 · 已取 '+series.size+' / '+codes.size+' 只成分股日线',series.size,codes.size);
         empty=payload.length?0:empty+1;
         const wait=(payload.length?1020:2350)-(Date.now()-started);
-        if (wait>0 && pending.length) await pause(wait);
+        if (wait>0 && (pending.length || isolated.length)) await pause(wait);
       }
     }
     signal.throwIfAborted();

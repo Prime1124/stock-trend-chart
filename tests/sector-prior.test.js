@@ -83,3 +83,22 @@ test('only historical queries allow a later watermark and validate the session f
   assert.ok(!prior.matches(pool,date,series));
   assert.ok(!prior.matches(pool,calendar.at(-3),series));
 });
+test('isolates new listings and suspended members without using the signal date for either base score',async()=>{
+  const {scores,args}=make();
+  const special=[{code:'603213',amount:0},{code:'688815',name:'N样例',amount:10}];
+  args.rows=[{...row,members:[...row.members,...special]}];
+  const batches=[];
+  args.load=async (codes,start,end)=>{
+    batches.push(codes);
+    if (codes.includes('688815')) {
+      assert.equal(end,date);
+      assert.equal(codes.length,2);
+      return codes.map(c=>({status:0,code:'cn_'+c,hq:[[c==='688815'?date:'2026-12-03',8,8,0,'0%',8,8,100,100]]}));
+    }
+    assert.equal(end,calendar.at(-2));
+    return codes.map(prices);
+  };
+  await prior.fill(args);
+  assert.equal(batches.length,2);
+  assert.ok(scores.point(row,calendar.at(-2)) && scores.point(row,calendar.at(-3)));
+});
