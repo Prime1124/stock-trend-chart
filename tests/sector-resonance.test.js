@@ -94,3 +94,34 @@ test('E9 changes the destination, never the stock filters or history',()=>{
   assert.deepEqual(r.classify(rows,null),{formal:[],watch:[],pending});
   assert.deepEqual(r.stats(samples,'R1','all'),baseline);
 });
+
+const prev={date:'2026-12-25',pass:false}, now={date:'2026-12-28',pass:false};
+const candidate={date:prev.date,code:'000001',name:'测试',tags:r.tags(28,18),
+  boards:[{id:6,name:'一级',score:80},{id:7,name:'二级',score:77}]};
+const board=(id,score)=>({board:{id},date:now.date,members:[{code:candidate.code,change:9}],
+  strength:{score,available:100,complete:true,ratio:1.3,intraday:false}});
+test('S7 keeps T positions and industry identity, merges overlaps, and allows a stock to leave the E screen',()=>{
+  const rows=[board(6,80),board(7,78)];
+  const hits=r.confirmS7([candidate],rows,prev,now);
+  assert.equal(hits.length,1);
+  assert.deepEqual(hits[0].matches.map(b=>b.models),[['B'],['F','B']]);
+  assert.deepEqual(r.confirmS7([{...candidate,tags:r.tags(34,25)}],rows,prev,now)[0].matches.map(b=>b.models),[['F']]);
+  assert.deepEqual(r.confirmS7([candidate],[board(6,75)],prev,now)[0].matches[0].models,['B']);
+  assert.deepEqual(r.confirmS7([{...candidate,tags:['120Q2']}],rows,prev,now),[]);
+});
+test('S7 rejects a passing E9, wrong session, stale membership and partial scores on either side',()=>{
+  const row=board(6,82);
+  for(const bad of [board(6,74),board(8,99),{...row,date:prev.date},{...row,members:[]},{...row,cached:true},
+    ...[{complete:false},{intraday:true},{available:90},{ratio:null}].map(s=>({...row,strength:{...row.strength,...s}}))])
+    assert.deepEqual(r.confirmS7([candidate],[bad],prev,now),[]);
+  for(const bad of [{date:now.date},{preview:'盘中'},{boards:[{id:6,score:74}]},{boards:[{id:6,score:80,preview:'暂评'}]}])
+    assert.deepEqual(r.confirmS7([{...candidate,...bad}],[row],prev,now),[]);
+  assert.deepEqual(r.confirmS7([candidate],[row],{...prev,pass:true},now),[]);
+  assert.deepEqual(r.confirmS7([candidate],[row],prev,{...now,pass:true}),[]);
+});
+test('S7 history preserves horizon-specific sample sizes and zero loss when all trades rose',()=>{
+  assert.deepEqual(r.s7Models.F.all.results[1],[34,73.53,4.36,-12.72]);
+  assert.deepEqual(r.s7Models.F.strict.results[2],[26,61.54,1.19,-14.79]);
+  assert.deepEqual(r.s7Models.B.all.results[2],[29,68.97,3.48,-7.34]);
+  assert.deepEqual(r.s7Models.B.recent.results[2],[7,100,4.53,0]);
+});

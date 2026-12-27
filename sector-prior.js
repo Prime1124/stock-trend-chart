@@ -1,6 +1,6 @@
 'use strict';
 
-// Reconstruct only the two daily base scores used by the continuity term.
+// Rebuild daily base scores and optionally the previous session’s full ranking.
 // The inputs are historical bars and date-specific limit pools, never today's
 // sector change, today's leader, or the current day's position in the ranking.
 const sectorPrior=(()=>{
@@ -50,7 +50,7 @@ const sectorPrior=(()=>{
     return !pool.length || (pairs.length>0 && pairs.filter(([q,b])=>
       Math.abs(b.price-q.p/1000)<.005).length>=pairs.length*.9);
   }
-  function rebuild(row,date,pools,series,rank,strength) {
+  function reconstruct(row,date,pools,series,rank,strength,prior=[]) {
     if (!pools?.up || !pools.failed || date>=row.date || row.board.feed!=='sw-a') return null;
     const past=[];
     for (const stock of row.members) {
@@ -72,15 +72,22 @@ const sectorPrior=(()=>{
     const volume=series.get(then.core.code).map(b=>[b.date,null,null,null,null,b.vol]);
     const ratio=strength.volume(volume,date);
     if (!ratio) return null;
-    const score=strength.evaluate(then,ratio);
+    then.members=past;
+    then.strength=strength.evaluate(then,ratio,prior);
+    return then;
+  }
+  function rebuild(...args) {
+    const score=reconstruct(...args)?.strength;
     return score?.available===90?score.base:null;
   }
-  async function fill({rows,calendar,poolsFor,signal,note,scores,rank,strength,load=daily}) {
+  async function fill({rows,calendar,poolsFor,signal,note,scores,rank,strength,previous,load=daily}) {
     signal.throwIfAborted();
-    const dates=calendar.slice(-3,-1);
-    const missing=dates.map(date=>rows.filter(r=>!scores.point(r,date)));
+    // S7 needs T’s full composite, including the two base values before T.
+    const dates=calendar.slice(previous?-4:-3,-1);
+    const end=dates.at(-1);
+    const missing=dates.map(date=>rows.filter(r=>(previous && date===end) || !scores.point(r,date)));
     if (!missing.some(group=>group.length)) return '';
-    note('正在核对前两个交易日的涨停池和炸板池…');
+    note('正在核对前 '+dates.length+' 个交易日的涨停池和炸板池…');
     const pools=await Promise.all(dates.map((d,i)=>missing[i].length?poolsFor(d):null));
     signal.throwIfAborted();
     const usable=pools.map(p=>!!(p?.up && p?.failed));
@@ -107,7 +114,7 @@ const sectorPrior=(()=>{
     const wideEnd=calendar.at(-1);
     const wideStart=new Date(Date.parse(wideEnd)-100*86400000).toISOString().slice(0,10);
     const series=new Map();
-    const start=calendar.at(-14) || calendar[0],end=dates[1];
+    const start=calendar.at(-14) || calendar[0];
     // Pace the bulk endpoint and retry only missing symbols. Parallel bursts
     // can return HTML instead of quotes, even for valid stock codes.
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -148,8 +155,11 @@ const sectorPrior=(()=>{
         continue;
       }
       for (const row of missing[i]) {
-        const value=rebuild(row,date,pools[i],series,rank,strength);
-        if (value!=null) scores.remember(row,date,value);
+        const prior=previous && date===end ? dates.slice(0,-1).map(d=>scores.point(row,d)||{value:null}) : [];
+        const then=reconstruct(row,date,pools[i],series,rank,strength,prior);
+        const score=then?.strength;
+        if (score?.available===90 || score?.available===100) scores.remember(row,date,score.base);
+        if (previous && date===end && score?.available===100) previous.push(then);
       }
     }
     scores.save();

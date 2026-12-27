@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A 股市场工作台</title>
 <link rel="stylesheet" href="./limit-review.css?v=4">
-<link rel="stylesheet" href="./sector-board.css?v=7">
+<link rel="stylesheet" href="./sector-board.css?v=8">
 <link rel="stylesheet" href="./pattern-screen.css?v=1">
 <link rel="stylesheet" href="./probe-screen.css?v=1">
 <link rel="stylesheet" href="./wave-screen.css?v=1">
@@ -343,6 +343,25 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
             <div id="rxPriorList" tabindex="0" role="region" aria-label="前两个交易日的单日强度及本次综合评分"></div>
           </details>
         </div>
+        <section id="rxS7" aria-labelledby="rxS7Title">
+          <div class="rx-head">
+            <h3 id="rxS7Title">E9 观察名单 · S7 <small>次日收盘确认</small></h3>
+            <select class="dash-button" id="rxS7Period" aria-label="S7 历史回测样本">
+              <option value="all">全期 · 2022–2026.09</option>
+              <option value="strict">剔除极端行情</option>
+              <option value="recent">2025 年以来</option>
+            </select>
+          </div>
+          <div id="rxS7Status" role="status"></div>
+          <div id="rxS7List" class="rx-grid"></div>
+          <div id="rxS7Stats"></div>
+          <details class="dash-method"><summary>确认规则与历史回测口径</summary>
+            <p>前一交易日入选 E9 未通过的观察名单，当日与次日 E9 均未通过。沿用入选日的量能、涨幅、龙头排除及价格位置。次日收盘只核对同一行业的综合评分与归属，不要求股票再次入选。两模型可同时命中，同一股票合并展示，不计入 E9 正式信号。</p>
+            <p>R8 要求 120 日位置 (15%, 25%]、60 日位置 (25%, 35%]。R1 分别为 (15%, 20%]、(25%, 30%]。优先读取本机前一交易日完整收盘名单，缺失时按历史量价、涨停和炸板股池补算。补算使用当前行业成分、名称及流通股本估计，可能与当日记录有差异。缺失、盘中或暂评不作确认。</p>
+            <p>2022-01-04 至 2026-09-30 的历史回测。确认后的下一交易日开盘模拟买入，跳过停牌、ST 和开盘涨停。成交率按原始观察机会计算。买入后第 1、3、5 个交易日按收盘价逐笔计算，缺少报价只剔除该期限。最大亏损为单笔到期最差损失，全部不亏记 0，并非盘中回撤。未扣交易费用及滑点。</p>
+            <p>近期按 2025 年起的买入日统计。剔除极端行情的样本排除 2024-02-08 买入及买入日至其后第 5 个交易日内上证单日涨跌幅绝对值达到 3% 的交易，仅作事后检验。同日多笔可能高度相关，历史胜率不代表未来概率。</p>
+          </details>
+        </section>
         <div id="rxPicks" hidden>
           <div id="rxFilter" class="dash-subnav" role="group" aria-label="按共振层级筛选"></div>
           <div id="rxList"></div>
@@ -359,7 +378,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
           </div>
         </div>
         <div id="rxStats"></div>
-        <p class="rx-note">E9 未通过的观察名单不纳入回测。信号次日开盘模拟买入，再过 1、3、5 个交易日按收盘价计算。上涨概率按笔统计，收益未扣费。历史表现不保证未来收益。</p>
+        <p class="rx-note">本表仅统计 E9 通过的信号，观察名单的 S7 回测另列。信号次日开盘模拟买入，再过 1、3、5 个交易日按收盘价计算。上涨概率按笔统计，收益未扣费。历史表现不保证未来收益。</p>
         <details class="dash-method"><summary>筛选条件、评分记录与回测口径</summary>
           <p>E 板块补涨 · 沪深申万一级及二级行业评分 ≥75，排除该行业龙头、ST、退市及无成交股。涨幅 &lt;3%（包含下跌），当日成交量为前 5 根有效日线均量的 1.2～2 倍。</p>
           <p>E9 大盘环境 · 上证指数高于 20 日均线，且 5 日均线高于上一交易日。位置按前复权（收盘价－区间最低价）÷（区间最高价－区间最低价）计算，含信号日，区间左开右闭。</p>
@@ -3389,8 +3408,8 @@ document.addEventListener('market-stock-loaded', () => {
 <script src="./sector-feeds.js?v=3"></script>
 <script src="./sector-strength.js?v=2"></script>
 <script src="./sector-samples.js?v=1"></script>
-<script src="./sector-prior.js?v=2"></script>
-<script src="./sector-resonance.js?v=3"></script>
+<script src="./sector-prior.js?v=3"></script>
+<script src="./sector-resonance.js?v=4"></script>
 <script src="./sector-board.js?v=6"></script>
 <script src="./limit-market.js?v=2"></script>
 <script src="./limit-review.js?v=6"></script>

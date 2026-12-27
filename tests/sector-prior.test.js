@@ -102,3 +102,25 @@ test('isolates new listings and suspended members without using the signal date 
   assert.equal(batches.length,2);
   assert.ok(scores.point(row,calendar.at(-2)) && scores.point(row,calendar.at(-3)));
 });
+test('S7 rebuilds Friday composite from Wednesday and Thursday even when daily scores are cached', async()=>{
+  const {args,poolDays,scores}=make();
+  await prior.fill(args);
+  const previous=[];
+  await prior.fill({...args,previous});
+  assert.deepEqual(poolDays.slice(-2),[calendar.at(-4),calendar.at(-2)]);
+  assert.equal(previous.length,1);
+  const [friday]=previous;
+  assert.equal(friday.date,calendar.at(-2));
+  assert.equal(friday.strength.available,100);
+  assert.deepEqual(friday.strength.prior.map(p=>p.date),calendar.slice(-4,-2));
+  assert.equal(friday.strength.base,scores.point(row,friday.date).value);
+  assert.equal(friday.members[0].change,-2);
+});
+test('a gap before T blocks S7 but does not invalidate T+1 base history',async()=>{
+  const {args,scores}=make();
+  const read=args.poolsFor, previous=[];
+  await prior.fill({...args,previous,poolsFor:d=>d===calendar.at(-4)?{}:read(d)});
+  assert.deepEqual(previous,[]);
+  assert.ok(scores.point(row,calendar.at(-2)));
+  assert.ok(scores.point(row,calendar.at(-3)));
+});

@@ -137,3 +137,25 @@
 .rx-watch-note{flex-basis:100%;color:#ffcd85;font-size:12px;line-height:1.6}
 .rx-watch .rx-group{color:#ffcd85}
 .rx-watch article{border-color:#5c4a32;background:#1b222d}
+
+#rxS7{margin:14px 0;padding:14px;border:1px solid #544531;border-radius:10px;background:#141e2b}
+#rxS7Title{color:#ffcd85;font-size:15px;margin:0}
+#rxS7Title small{font-weight:400;margin-left:5px}
+#rxS7Status{font-size:13px;line-height:1.7;margin:8px 0;color:#c1cee0}
+#rxS7List:not(:empty){max-height:350px;overflow:auto;margin-bottom:12px}
+#rxS7List article{border-color:#5e4b30}
+#rxS7Stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,385px),1fr));gap:12px}
+.rx-model{padding:10px;border:1px solid #2c4057;border-radius:8px;background:#0f1928;min-width:0}
+.rx-model strong{font-size:14px;color:#a7d8ff}
+.rx-model small{font-size:12px;line-height:1.55}
+.rx-model table{font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
+.rx-model th,.rx-model td{padding:7px 4px}
+.rx-model tbody tr.rx-focus{background:#1b354a;box-shadow:inset 2px 0 #79c6f6}
+.rx-model .rx-loss{color:#64d9ad}
+#rxS7 .dash-method{font-size:12px;margin:10px 0 0;color:#a6b7cd}
+#rxS7 .dash-method summary{cursor:pointer}
+@media(max-width:480px){
+ #rxS7{padding:9px}
+ .rx-model{padding:7px}
+ .rx-model th,.rx-model td,.rx-model thead th{font-size:11px;padding:7px 1px}
+}
