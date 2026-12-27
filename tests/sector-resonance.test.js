@@ -82,3 +82,15 @@ test('daily mean weights each buy date equally while hit rate is per trade',()=>
   assert.equal(v.daily,-.75);
   assert.equal(v.win.toFixed(2),'66.67');
 });
+test('E9 changes the destination, never the stock filters or history',()=>{
+  const close={code:'000001',preview:'',tags:['R8','R3','R1','120Q2']};
+  const independent={code:'600002',preview:'',tags:['120Q2']};
+  const pending=[{code:'000003',preview:'暂评'},{code:'000004',preview:'盘中'}];
+  const complete=[close,independent],rows=[...complete,...pending];
+  const baseline=r.stats(samples,'R1','all');
+  assert.deepEqual(r.classify(rows,false),{formal:[],watch:complete,pending});
+  assert.deepEqual(r.classify(rows,true),{formal:complete,watch:[],pending});
+  assert.deepEqual(r.classify([],false),{formal:[],watch:[],pending:[]});
+  assert.deepEqual(r.classify(rows,null),{formal:[],watch:[],pending});
+  assert.deepEqual(r.stats(samples,'R1','all'),baseline);
+});

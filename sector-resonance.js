@@ -86,7 +86,18 @@ const resonanceRules = (() => {
     }
     return [...stocks.values()];
   }
-  return {layers,label,tags,history,stats,market,analyze,collect};
+  // Apply the market gate after the stock rules. Incomplete scores and
+  // intraday rows must never appear as confirmed closes in either group.
+  function classify(rows,pass) {
+    const formal=[],watch=[],pending=[];
+    for (const row of rows) {
+      if (row.preview) pending.push(row);
+      else if (pass===true) formal.push(row);
+      else if (pass===false) watch.push(row);
+    }
+    return {formal,watch,pending};
+  }
+  return {layers,label,tags,history,stats,market,analyze,collect,classify};
 })();
 if (typeof module!=='undefined') module.exports=resonanceRules;
 
@@ -102,7 +113,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
   const panel=el('Panel'),status=el('Status'),progress=el('Progress');
   const stamp=()=>stockClock().slice(11,19);
   let replay=false,filter='',live=[],job=null,active=false,ready=false;
-  let checkedAt=0,liveStatus='';
+  let checkedAt=0,liveStatus='',marketPass=null;
   function resume() {
     if (!active || !panel.open || replay || job) return;
     if (!ready || Date.now()-checkedAt>300000 || stockClock(checkedAt).slice(0,10)!==stockClock().slice(0,10)) return run();
@@ -123,7 +134,11 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
     const rows=replay?history.filter(h=>h.date===el('Date').value):live;
     el('Picks').hidden=!rows.length;
     if (replay) status.textContent='历史样本 · '+el('Date').value+' 收盘信号 · '+rows[0].buy+' 模拟开盘买入 · 共 '+rows.length+' 只，标签可重叠';
-    if (!rows.length) return;
+    if (!rows.length) {
+      el('Filter').replaceChildren();
+      el('List').replaceChildren();
+      return;
+    }
     const matches=id=>rows.filter(r=>!id||r.tags.includes(id));
     el('Filter').innerHTML=['',...ids].map(id=>'<button type="button" data-rx="'+id+'" aria-pressed="'+(id===filter)+'">'+
       (id?rule.label(id):'全部')+' · '+matches(id).length+'</button>').join('');
@@ -135,14 +150,17 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
         '　量能 '+r.volume.toFixed(2)+' 倍　涨幅 '+income(r.change)+'</div>'+
         (replay?'<div class="rx-entry">模拟买入 '+r.price.toFixed(2)+' 元　'+r.returns.map((v,i)=>[1,3,5][i]+'天 '+income(v)).join('　')+'</div>':'')+'</article>';
     }
-    function group(list,title) {
+    function group(list,title,watch=false) {
       if (!list.length) return '';
-      return (title?'<strong class="rx-group">'+title+' · '+list.length+' 只</strong>':'')+
+      const html=(title?'<strong class="rx-group">'+title+' · '+list.length+' 只</strong>':'')+
         '<div class="rx-grid">'+list.map(card).join('')+'</div>';
+      return watch?'<section class="rx-watch" aria-label="E9 观察名单">'+html+'</section>':html;
     }
-    const formal=selected.filter(r=>!r.preview);
+    const {formal,watch,pending}=rule.classify(selected,marketPass);
     el('List').innerHTML=!selected.length?'该层暂无匹配股票。':replay?group(selected):
-      group(formal,'收盘命中')+group(selected.filter(r=>r.preview),'观察名单 · 盘中或暂评，未计入收盘命中');
+      group(formal,'收盘命中')+group(watch,'E9 观察名单 · 仅大盘未通过',true)+
+      group(pending,marketPass?'观察名单 · 盘中或暂评，未计入收盘命中':'盘中或暂评 · E9 未通过，待收盘及评分确认');
+    el('List').scrollTop=0;
   }
   function busy(running) {
     el('Stop').hidden=!running;
@@ -190,7 +208,8 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       '<td>'+(e.s?.score==null?'—':e.s.score+(e.s.available<100?' 暂评':e.s.intraday?' 盘中':''))+'</td></tr>').join('')+'</tbody></table>';
     el('Prior').hidden=false;
   }
-  const snapshotKey='leaders.resonance.close.v1';
+  // v1 never ran stock checks when E9 failed, so its empty hits cannot be reused.
+  const snapshotKey='leaders.resonance.close.v2';
   function restore(key,calendar) {
     try {
       const data=JSON.parse(localStorage.getItem(snapshotKey));
@@ -219,7 +238,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
     if (!active || replay || !panel.open || job) return;
     job=new AbortController();
     const {signal}=job;
-    ready=false; live=[]; filter=''; render(); busy(true);
+    ready=false; marketPass=null; live=[]; filter=''; render(); busy(true);
     el('Market').textContent='';
     el('Prior').hidden=true;
     note('正在核对上证指数及交易日…');
@@ -230,15 +249,18 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const now=stockClock();
       if (m.date>now.slice(0,10)) throw Error('指数日期异常');
       const ongoing=m.date===now.slice(0,10)&&now.slice(11,16)<'15:00';
+      marketPass=m.pass;
+      const blocked=[m.close<=m.ma20?'上证未站上 MA20':'',!m.rising?'MA5 未上行':''].filter(Boolean).join('、');
       el('Market').innerHTML='<strong class="'+(m.pass?'rx-pass':'rx-wait')+'">E9 '+(m.pass?'通过':'未通过')+'</strong>'+
-        '<span>'+m.date+(ongoing?' 盘中':'')+'</span><span>上证 '+m.close.toFixed(2)+'</span><span>MA20 '+m.ma20.toFixed(2)+'</span><span>MA5 '+m.ma5.toFixed(2)+(m.rising?' ↑':' 未上行')+'</span>'+(m.pass?'':'<span class="rx-wait">大盘不满足条件，无共振标的</span>');
+        '<span>'+m.date+(ongoing?' 盘中':'')+'</span><span>上证 '+m.close.toFixed(2)+'</span><span>MA20 '+m.ma20.toFixed(2)+'</span><span>MA5 '+m.ma5.toFixed(2)+(m.rising?' ↑':' 未上行')+'</span>'+
+        (m.pass?'':'<span class="rx-watch-note">'+blocked+'。其余条件达标的股票仅列入观察名单，不计入正式信号。</span>');
       ready=true;
       const calendar=bars.slice(-20).filter(b=>b.vol>0).map(b=>b.date);
       if (calendar.at(-1)!==m.date || calendar.length<8) throw Error('上证交易日数据不足');
       const closed=m.date<now.slice(0,10) || now.slice(11,16)>='15:10';
       const key=JSON.stringify([calendar.slice(-3),m.close,m.ma5,m.ma20,m.pass]);
       if (closed && !force && restore(key,calendar)) return;
-      note((m.pass?'自动筛选中':'E9 未通过，无符合条件的标的')+' · 正在获取行业目录与股池…');
+      note((m.pass?'自动筛选中':'正在筛选 E9 观察名单')+' · 正在获取行业目录与股池…');
       const poolsFor=feeds.poolReader();
       const [boards,pools]=await Promise.all([sectorQuotes.list('industry',signal),poolsFor(m.date)]);
       signal.throwIfAborted();
@@ -267,11 +289,6 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const cacheable=closed && !warm && !warning && valid.length===rows.length &&
         valid.length>=boards.length*.95 && valid.every(r=>!r.strength.intraday && r.strength.available===100);
       const coverage='可评 '+valid.length+' / '+boards.length+' 个行业'+(warm?' · '+warm+' 个历史不足，仅暂评':'');
-      if (!m.pass) {
-        note(coverage+' · E9 未通过，当前无符合条件的标的。'+(ongoing?'盘中不留存收盘记录。':''));
-        if (cacheable) storeClose(key,valid);
-        return;
-      }
       const stocks=rule.collect(valid,m.date);
       let failed=0;
       const hits=[];
@@ -288,9 +305,14 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       signal.throwIfAborted();
       const priority=q=>q.tags.includes('R3')?0:q.tags.includes('R8')?1:2;
       live=hits.sort((a,b)=>priority(a)-priority(b)||b.boards[0].score-a.boards[0].score||a.code.localeCompare(b.code));
-      const count=live.filter(r=>!r.preview).length;
-      note(stamp()+' · '+coverage+' · 已核对 '+(stocks.length-failed)+' / '+stocks.length+' 只股票'+
-        (failed?'（日线缺失 '+failed+' 只）':'')+' · 收盘命中 '+count+' 只 · 观察 '+(live.length-count)+' 只'+
+      const {formal,watch,pending}=rule.classify(live,marketPass);
+      const resultText=marketPass?'收盘命中 '+formal.length+' 只 · 观察 '+pending.length+' 只':
+        'E9 观察名单 '+watch.length+' 只 · 盘中或暂评 '+pending.length+' 只 · 正式信号 0 只';
+      const peak=Math.max(...valid.map(r=>r.strength.score));
+      const checked=stocks.length?'已核对 '+(stocks.length-failed)+' / '+stocks.length+' 只股票'+
+        (failed?'（日线缺失 '+failed+' 只）':''):
+        peak<75?'行业最高 '+peak+' 分，未达到 75 分门槛':'暂无符合补涨初筛条件的股票';
+      note(stamp()+' · '+coverage+' · '+checked+' · '+resultText+
         (failed||valid.length<boards.length?'，仅统计可用数据。':'。'));
       render();
       if (cacheable && !failed) storeClose(key,valid);

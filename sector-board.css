@@ -134,3 +134,6 @@
  #rxPriorList th,#rxPriorList td{padding:6px 2px;font-size:11px}
  #rxPriorList thead th{white-space:nowrap}
 }
+.rx-watch-note{flex-basis:100%;color:#ffcd85;font-size:12px;line-height:1.6}
+.rx-watch .rx-group{color:#ffcd85}
+.rx-watch article{border-color:#5c4a32;background:#1b222d}
