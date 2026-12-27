@@ -127,11 +127,25 @@ const sectorStrength = (() => {
       if (memo.size>200) memo.delete(memo.keys().next().value);
       return rows;
     }
-    async function enrich(items,signal) {
+    function point(row,date) {
+      return records.get(dayKey(row))?.find(p=>p.date===date);
+    }
+    function remember(row,date,value) {
+      if (row.board.feed!=='sw-a' || !validDay(date) || date>=row.date || point(row,date) ||
+          !Number.isInteger(value) || value<0 || value>100) return;
+      const id=dayKey(row), tape=records.get(id)||[];
+      records.delete(id);
+      records.set(id,[...tape,{date,value,rebuilt:true}].sort((a,b)=>a.date.localeCompare(b.date)).slice(-5));
+    }
+    function save() {
+      while(records.size>900)records.delete(records.keys().next().value);
+      try { storage().setItem(key,JSON.stringify([...records])); } catch {}
+    }
+    async function enrich(items,signal,sessions) {
       const active=items.filter(r=>!r.cached && !r.error && r.count && r.board.feed!=='em' && r.up);
       const symbols=new Map();
       for (const r of active) {
-        symbols.set('1.000001',r.date);
+        if (!sessions) symbols.set('1.000001',r.date);
         if (r.core) symbols.set((r.core.symbol.startsWith('sh')?'1.':'0.')+r.core.code,r.date);
       }
       const pending=[...symbols], series=new Map();
@@ -145,7 +159,7 @@ const sectorStrength = (() => {
       }
       await Promise.all(Array.from({length:Math.min(6,pending.length)},worker));
       signal.throwIfAborted();
-      const calendar=(series.get('1.000001')||[]).filter(a=>+a[5]>0).map(a=>a[0]);
+      const calendar=sessions || (series.get('1.000001')||[]).filter(a=>+a[5]>0).map(a=>a[0]);
       const now=clock();
       for (const r of items) {
         if (r.error || r.cached) continue;
@@ -164,10 +178,9 @@ const sectorStrength = (() => {
         records.set(id,[...tape.filter(p=>p.date!==r.date),{date:r.date,value:result.base}]
           .sort((a,b)=>a.date.localeCompare(b.date)).slice(-5));
       }
-      while(records.size>900)records.delete(records.keys().next().value);
-      if (active.length) try { storage().setItem(key,JSON.stringify([...records])); } catch {}
+      if (active.length) save();
     }
-    return {enrich};
+    return {enrich,point,remember,save};
   }
 
   function order(rows,byStrength) {

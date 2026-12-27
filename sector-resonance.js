@@ -90,7 +90,7 @@ const resonanceRules = (() => {
 })();
 if (typeof module!=='undefined') module.exports=resonanceRules;
 
-function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchStockHistory,stockClock}) {
+function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,fetchStockHistory,stockClock}) {
   const rule=resonanceRules, el=id=>document.getElementById('rx'+id);
   const history=rule.history(sectorSamples);
   const ids=rule.layers.map(l=>l[0]);
@@ -105,7 +105,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
   let checkedAt=0,liveStatus='';
   function resume() {
     if (!active || !panel.open || replay || job) return;
-    if (!ready || Date.now()-checkedAt>300000) return run(false);
+    if (!ready || Date.now()-checkedAt>300000 || stockClock(checkedAt).slice(0,10)!==stockClock().slice(0,10)) return run();
     status.textContent=liveStatus;
     render();
   }
@@ -146,8 +146,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
   }
   function busy(running) {
     el('Stop').hidden=!running;
-    el('Scan').disabled=running||!ready;
-    el('Check').disabled=running;
+    el('Scan').disabled=running;
     progress.hidden=!running;
   }
   function stop() {
@@ -176,12 +175,53 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
       }
     }));
   }
-  async function run(scan) {
+  function showPrior(rows,calendar,warning) {
+    const dates=calendar.slice(-3,-1);
+    const entries=rows.map(r=>({name:r.board.name,s:r.strength,points:dates.map(d=>scores.point(r,d))}))
+      .sort((a,b)=>(b.s?.score??-1)-(a.s?.score??-1));
+    const complete=entries.filter(e=>e.points.every(Boolean)).length;
+    const count=entries.flatMap(e=>e.points).filter(p=>p?.rebuilt).length;
+    el('PriorTitle').textContent='前两日单日强度 · '+dates.map(d=>d.slice(5)).join(' / ')+' · '+complete+' / '+rows.length+' 个行业齐全';
+    el('PriorNote').textContent=(warning?warning+'。':'')+(count?
+      '带 * 的分数由历史日线和当日股池补算。按当前成分及流通股本估算，可能与当时记录有差异。':'优先使用本机收盘记录。')+' 缺失显示为 —，不跨日替代。';
+    el('PriorList').innerHTML='<table><thead><tr><th>申万行业</th>'+dates.map(d=>'<th>'+d.slice(5)+'</th>').join('')+
+      '<th>本次综合</th></tr></thead><tbody>'+entries.map(e=>'<tr><th>'+esc(e.name)+'</th>'+
+      e.points.map(p=>'<td>'+(p?p.value+(p.rebuilt?' *':''):'—')+'</td>').join('')+
+      '<td>'+(e.s?.score==null?'—':e.s.score+(e.s.available<100?' 暂评':e.s.intraday?' 盘中':''))+'</td></tr>').join('')+'</tbody></table>';
+    el('Prior').hidden=false;
+  }
+  const snapshotKey='leaders.resonance.close.v1';
+  function restore(key,calendar) {
+    try {
+      const data=JSON.parse(localStorage.getItem(snapshotKey));
+      if (!data || data.key!==key || !Array.isArray(data.rows) || !data.rows.length ||
+          !data.rows.every(row=>Number.isInteger(row.strength?.score) &&
+            calendar.slice(-3,-1).every(d=>scores.point(row,d))) ||
+          !data.hits.every(q=>/^\d{6}$/.test(q.code) && q.date===calendar.at(-1) &&
+            q.tags.every(id=>ids.includes(id)) && q.boards.every(b=>Number.isInteger(b.score) && !b.preview))) return false;
+      live=data.hits;
+      showPrior(data.rows,calendar,'');
+      render();
+      note('已核对交易日 · 收盘缓存 · '+data.message);
+      return true;
+    } catch {
+      live=[];
+      return false;
+    }
+  }
+  function storeClose(key,rows) {
+    try {
+      const compact=rows.map(({board,strength})=>({board,strength:{score:strength.score,available:strength.available}}));
+      localStorage.setItem(snapshotKey,JSON.stringify({key,rows:compact,hits:live,message:status.textContent}));
+    } catch {} // Storage may be disabled. A fresh scan still works.
+  }
+  async function run(force=false) {
     if (!active || replay || !panel.open || job) return;
     job=new AbortController();
     const {signal}=job;
     ready=false; live=[]; filter=''; render(); busy(true);
     el('Market').textContent='';
+    el('Prior').hidden=true;
     note('正在核对上证指数及交易日…');
     try {
       const {bars}=await fetchStockHistory('1.000001','0',40,signal);
@@ -191,37 +231,45 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
       if (m.date>now.slice(0,10)) throw Error('指数日期异常');
       const ongoing=m.date===now.slice(0,10)&&now.slice(11,16)<'15:00';
       el('Market').innerHTML='<strong class="'+(m.pass?'rx-pass':'rx-wait')+'">E9 '+(m.pass?'通过':'未通过')+'</strong>'+
-        '<span>'+m.date+(ongoing?' 盘中':'')+'</span><span>上证 '+m.close.toFixed(2)+'</span><span>MA20 '+m.ma20.toFixed(2)+'</span><span>MA5 '+m.ma5.toFixed(2)+(m.rising?' ↑':' 未上行')+'</span>';
+        '<span>'+m.date+(ongoing?' 盘中':'')+'</span><span>上证 '+m.close.toFixed(2)+'</span><span>MA20 '+m.ma20.toFixed(2)+'</span><span>MA5 '+m.ma5.toFixed(2)+(m.rising?' ↑':' 未上行')+'</span>'+(m.pass?'':'<span class="rx-wait">大盘不满足条件，无共振标的</span>');
       ready=true;
-      el('Scan').textContent=m.pass?'扫描全部行业':'更新行业评分';
-      if (!scan) {
-        note(m.pass?'大盘条件通过。点击扫描，核对沪深全部申万一级、二级行业。首次使用需积累前两个交易日的收盘评分，期间仅列观察名单。':
-          '大盘条件未通过，当前无共振信号。仍可更新行业评分，积累前两个交易日的收盘记录，或查看历史信号。');
-        return;
-      }
-      note('正在获取申万行业目录与同日涨停、炸板股池…');
+      const calendar=bars.slice(-20).filter(b=>b.vol>0).map(b=>b.date);
+      if (calendar.at(-1)!==m.date || calendar.length<8) throw Error('上证交易日数据不足');
+      const closed=m.date<now.slice(0,10) || now.slice(11,16)>='15:10';
+      const key=JSON.stringify([calendar.slice(-3),m.close,m.ma5,m.ma20,m.pass]);
+      if (closed && !force && restore(key,calendar)) return;
+      note((m.pass?'自动筛选中':'E9 未通过，无符合条件的标的')+' · 正在获取行业目录与股池…');
       const poolsFor=feeds.poolReader();
       const [boards,pools]=await Promise.all([sectorQuotes.list('industry',signal),poolsFor(m.date)]);
       signal.throwIfAborted();
       if (!boards.length || !pools.up || !pools.failed) throw Error('未取得完整行业目录或同日涨停、炸板股池，无法判断');
-      const rows=[];
-      await batch(boards,signal,async board=>{
+      const rows=[],retry=[];
+      const loadBoard=async board=>{
         const row=await feeds.full({...board,feed:'sw-a'},signal,poolsFor,m.date,true);
         if (!row.error && row.count>=3) rows.push(row);
-      },'核对沪深行业成分');
+        else if (row.error) retry.push(board);
+      };
+      await batch(boards,signal,loadBoard,'核对沪深行业成分');
+      if (retry.length) await batch(retry.splice(0),signal,loadBoard,'重试缺失的行业行情');
       if (!rows.length) throw Error('行业成分行情缺失或日期不符');
+      const warning=await sectorPrior.fill({rows,calendar,poolsFor:feeds.poolReader(true),signal,note,scores,rank,strength:sectorStrength});
+      signal.throwIfAborted();
       // Small batches respect the strength module’s per-request timeout.
       for(let i=0;i<rows.length;i+=10) {
         note('计算板块强度 · '+i+' / '+rows.length,i,rows.length);
-        await scores.enrich(rows.slice(i,i+10),signal);
+        await scores.enrich(rows.slice(i,i+10),signal,calendar);
         signal.throwIfAborted();
       }
+      showPrior(rows,calendar,warning);
       const valid=rows.filter(r=>r.strength?.ratio && r.strength.score!=null);
       if (!valid.length) throw Error('中军量能或板块评分不足，无法完成筛选');
       const warm=valid.filter(r=>!r.strength.complete).length;
-      const coverage='可评 '+valid.length+' / '+boards.length+' 个行业'+(warm?' · '+warm+' 个待积累前两日评分':'');
+      const cacheable=closed && !warm && !warning && valid.length===rows.length &&
+        valid.length>=boards.length*.95 && valid.every(r=>!r.strength.intraday && r.strength.available===100);
+      const coverage='可评 '+valid.length+' / '+boards.length+' 个行业'+(warm?' · '+warm+' 个历史不足，仅暂评':'');
       if (!m.pass) {
-        note(coverage+' · E9 未通过，未筛选个股。'+(ongoing?'盘中不留存收盘记录。':''));
+        note(coverage+' · E9 未通过，当前无符合条件的标的。'+(ongoing?'盘中不留存收盘记录。':''));
+        if (cacheable) storeClose(key,valid);
         return;
       }
       const stocks=rule.collect(valid,m.date);
@@ -245,7 +293,9 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
         (failed?'（日线缺失 '+failed+' 只）':'')+' · 收盘命中 '+count+' 只 · 观察 '+(live.length-count)+' 只'+
         (failed||valid.length<boards.length?'，仅统计可用数据。':'。'));
       render();
+      if (cacheable && !failed) storeClose(key,valid);
     } catch(error) {
+      ready=false;
       if (!signal.aborted) note('筛选未完成 · '+error.message+'。可刷新重试或查看历史信号。');
     } finally {
       if (!signal.aborted) {
@@ -260,7 +310,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
     el('Live').setAttribute('aria-pressed',String(!replay));
     el('Replay').setAttribute('aria-pressed',String(replay));
     el('Dates').hidden=!replay;
-    el('Tools').hidden=el('Market').hidden=replay;
+    el('Tools').hidden=el('Market').hidden=el('Audit').hidden=replay;
     if (replay) render(); else resume();
   }
   el('Date').innerHTML=[...new Set(history.map(r=>r.date))].map(d=>'<option>'+d+'</option>').join('');
@@ -268,7 +318,6 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
   el('Live').onclick=()=>{if(replay)mode(false);};
   el('Replay').onclick=()=>{if(!replay)mode(true);};
   el('Weight').onchange=el('Period').onchange=table;
-  el('Check').onclick=()=>run(false);
   el('Scan').onclick=()=>run(true);
   el('Stop').onclick=stop;
   el('Filter').onclick=e=>{
@@ -277,6 +326,6 @@ function createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchS
   };
   table();
   panel.ontoggle=()=>{if(!panel.open)stop();else resume();};
-  if (new URLSearchParams(location.search).get('resonance')==='1') panel.open=true;
+  panel.open=true;
   return {open(){active=true;resume();},leave(){active=false;stop();}};
 }

@@ -69,16 +69,18 @@ function leaderCandidates(rows, pool) {
 
 function createLeaderFeeds({sectorQuotes, topicPool, rank, themePools}) {
   let retryAfter = 0;
-  function poolReader() {
+  function poolReader(historical=false) {
     const requests = new Map();
     return date => {
       if (!requests.has(date)) requests.set(date, Promise.allSettled(
-        ['up','failed'].map(k=>topicPool(k,date))
+        ['up','failed'].map(k=>topicPool(k,date,historical))
       ).then(results => {
         const pools = {};
         for (const [i,r] of results.entries()) {
           const data = r.value;
-          if (data && String(data.qdate) === date.replaceAll('-','') && Array.isArray(data.pool) && data.pool.length >= data.tc)
+          const requested=date.replaceAll('-','');
+          const covers=data && (historical ? Number(data.qdate)>=Number(requested) : String(data.qdate)===requested);
+          if (covers && Array.isArray(data.pool) && data.pool.length >= data.tc)
             pools[i ? 'failed':'up'] = data.pool;
         }
         return pools;

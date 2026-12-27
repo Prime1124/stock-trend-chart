@@ -110,16 +110,27 @@
 }
 @media(max-width:650px){
  .rx>summary span{display:none}
- .rx table,.rx tbody{display:block}
- .rx thead{display:none}
- .rx tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #2b3a51;padding:8px 2px}
- .rx tbody th,.rx tbody td{border:0;text-align:left;padding:3px;font-size:12px}
- .rx tbody th{grid-column:1/3}
- .rx tbody td:nth-child(2){text-align:right}
- .rx td:nth-child(n+3):before{display:block;color:#92a7c0;font-size:11px}
- .rx td:nth-child(3):before{content:"买入后 1 天"}
- .rx td:nth-child(4):before{content:"买入后 3 天"}
- .rx td:nth-child(5):before{content:"买入后 5 天"}
+ #rxStats table,#rxStats tbody{display:block}
+ #rxStats thead{display:none}
+ #rxStats tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #2b3a51;padding:8px 2px}
+ #rxStats tbody th,#rxStats tbody td{border:0;text-align:left;padding:3px;font-size:12px}
+ #rxStats tbody th{grid-column:1/3}
+ #rxStats tbody td:nth-child(2){text-align:right}
+ #rxStats td:nth-child(n+3):before{display:block;color:#92a7c0;font-size:11px}
+ #rxStats td:nth-child(3):before{content:"买入后 1 天"}
+ #rxStats td:nth-child(4):before{content:"买入后 3 天"}
+ #rxStats td:nth-child(5):before{content:"买入后 5 天"}
  .rx-grid article{padding:8px}
  .rx .dash-button{max-width:100%;padding:6px 7px}
+}
+#rxPrior{margin:8px 0 0}
+#rxPrior summary{color:#9bc8ff;font-size:12px;cursor:pointer}
+#rxPriorList{max-height:290px;overflow:auto;font-size:12px;scrollbar-width:thin}
+#rxPriorList table{width:100%;border-spacing:0;text-align:right}
+#rxPriorList th,#rxPriorList td{padding:6px;text-align:right;border-bottom:1px solid #263650}
+#rxPriorList th:first-child{text-align:left}
+#rxPriorList thead th{position:sticky;top:0;color:#b2c9df;background:#172638}
+@media(max-width:650px){
+ #rxPriorList th,#rxPriorList td{padding:6px 2px;font-size:11px}
+ #rxPriorList thead th{white-space:nowrap}
 }

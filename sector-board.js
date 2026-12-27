@@ -148,7 +148,7 @@ function createSectorBoard({ sectorQuotes, topicPool, stockButton, esc, money, p
   }
 
   const feeds = createLeaderFeeds({sectorQuotes,topicPool,rank,themePools});
-  const resonance=createSectorResonance({sectorQuotes,feeds,scores,stockButton,esc,fetchStockHistory,stockClock});
+  const resonance=createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,fetchStockHistory,stockClock});
   const cache = leaderSnapshots();
   const stamp = at => stockClock(at).slice(0,19).replace('T',' ');
   let offline = false;
