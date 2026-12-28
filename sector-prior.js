@@ -80,7 +80,7 @@ const sectorPrior=(()=>{
     const score=reconstruct(...args)?.strength;
     return score?.available===90?score.base:null;
   }
-  async function fill({rows,calendar,poolsFor,signal,note,scores,rank,strength,previous,load=daily}) {
+  async function fill({rows,calendar,poolsFor,signal,note,scores,rank,strength,previous,capture,load=daily}) {
     signal.throwIfAborted();
     // S7 needs T’s full composite, including the two base values before T.
     const dates=calendar.slice(previous?-4:-3,-1);
@@ -114,7 +114,7 @@ const sectorPrior=(()=>{
     const wideEnd=calendar.at(-1);
     const wideStart=new Date(Date.parse(wideEnd)-100*86400000).toISOString().slice(0,10);
     const series=new Map();
-    const start=calendar.at(-14) || calendar[0];
+    const start=calendar.at(capture?-20:-14) || calendar[0];
     // Pace the bulk endpoint and retry only missing symbols. Parallel bursts
     // can return HTML instead of quotes, even for valid stock codes.
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -162,10 +162,11 @@ const sectorPrior=(()=>{
         if (previous && date===end && score?.available===100) previous.push(then);
       }
     }
+    if (capture) capture.series=series;
     scores.save();
     return [unavailable.length?unavailable.join('、')+' 股池不全':'',
       codes.size>series.size?'缺少 '+(codes.size-series.size)+' 只成分股历史行情':''].filter(Boolean).join(' · ');
   }
-  return {parse,rebuild,fill,matches};
+  return {parse,rebuild,reconstruct,fill,matches};
 })();
 if (typeof module!=='undefined') module.exports=sectorPrior;

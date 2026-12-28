@@ -159,3 +159,48 @@
  .rx-model{padding:7px}
  .rx-model th,.rx-model td,.rx-model thead th{font-size:11px;padding:7px 1px}
 }
+
+/* Keep market gates, early observations and the ten-session ledger distinct. */
+#rxRadar,#rxTrack{margin-top:12px;min-width:0}
+.rad-panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px}
+.rad-panels section,#rxTrack{padding:13px 15px;background:#101b2a;border:1px solid #283b53;border-radius:10px}
+.rad-panels h3{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin:0 0 10px;font-size:14px;color:#e5edf8}
+.rad-panels h3 small{font-weight:400}
+.rad-panels ol{padding:0;margin:0;list-style:none}
+#rxRank{max-height:222px;overflow:auto;scrollbar-width:thin}
+#rxRank li{display:grid;align-items:center;grid-template-columns:22px minmax(0,1.5fr) minmax(0,1fr) minmax(36px,1fr) 30px;gap:5px;min-height:31px;border-bottom:1px solid #203049}
+#rxRank li>span{font-size:11px;color:#8b9bb0}
+#rxRank li:nth-child(-n+3)>span{color:#ffcd85}
+#rxRank li>b{font-weight:500;color:#e4edfa;overflow-wrap:anywhere}
+#rxRank strong{text-align:right;padding-right:5px}
+#rxRank meter{display:block;width:100%;height:11px;border:0;background:none}
+#rxRank meter::-webkit-meter-bar{border:0;background:#243650}
+#rxRank meter::-webkit-meter-optimum-value{background:#68b4ed;border-radius:4px}
+#rxSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));counter-reset:stage;gap:5px 9px}
+#rxSteps li{display:flex;align-items:center;gap:5px;border-radius:5px;background:#152338;min-height:35px;padding:4px 8px;font-size:12px;counter-increment:stage}
+#rxSteps li:before{content:counter(stage,decimal-leading-zero);color:#85a3c1;font-size:10px}
+#rxSteps b{margin-left:auto;white-space:nowrap;color:#e7f2ff}
+#rxSteps small{font-size:11px;font-weight:400}
+#rxSteps li:last-child{background:#173638;color:#95e1d9}
+#rxDecision{margin:7px 0 0}
+.rad-sub{margin:12px 0 9px}
+#rxRadarList,#rxTrackRows{max-height:300px;overflow:auto;scrollbar-width:thin}
+#rxRadarList strong{font-weight:500;color:#b4cef5}
+.rad-gap{color:#f2c68a}
+#rxRadar .dash-method,#rxTrack summary{margin:7px 0 0;color:#a3c9f3;font-size:12px;cursor:pointer}
+#rxTrack summary{font-size:14px;margin:0;color:#daebff}
+#rxTrackProgress{margin-left:6px}
+.rad-returns{display:flex;flex-wrap:wrap;gap:4px 13px}
+#rxTrackRows article{overflow-wrap:anywhere}
+@media(max-width:940px){.rad-panels{grid-template-columns:1fr}}
+@media(max-width:560px){
+ .rad-panels section,#rxTrack{padding:10px}
+ #rxSteps li{display:grid;grid-template-columns:auto 1fr;align-content:center;gap:3px;padding:6px}
+ #rxSteps b{grid-column:2;margin-left:0}
+ #rxRank{max-height:165px;font-size:12px}
+ #rxRank li{grid-template-columns:15px 1.4fr 1fr 32px 22px;gap:4px}
+ #rxRank small{font-size:10px}
+ #rxRank strong{padding-right:0}
+ .rad-sub select{max-width:100%}
+ #rxTrackProgress{display:block;margin:5px 0 0}
+}

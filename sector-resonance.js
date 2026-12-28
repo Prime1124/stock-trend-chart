@@ -48,7 +48,7 @@ const resonanceRules = (() => {
     const rising=close>a.at(-6).close;
     return {date,close,ma5,ma20,rising,pass:close>ma20 && rising};
   }
-  function analyze(bars,date) {
+  function measure(bars,date) {
     if (bars.at(-1)?.date!==date) throw Error('日线日期与行情不符');
     const a=bars.filter(b=>b.vol>0).slice(-120);
     if (a.length<120) return null;
@@ -57,24 +57,31 @@ const resonanceRules = (() => {
       throw Error('日线字段异常');
     const last=a.at(-1);
     const volume=last.vol*5/a.slice(-6,-1).reduce((s,b)=>s+b.vol,0);
-    if (volume<1.2 || volume>2) return null;
     function position(n) {
       const w=a.slice(-n),lo=Math.min(...w.map(b=>b.low)),hi=Math.max(...w.map(b=>b.high));
       return hi>lo?100*(last.close-lo)/(hi-lo):null;
     }
     const p60=position(60),p120=position(120),ids=tags(p60,p120);
-    return ids.length?{date,p60,p120,volume,tags:ids}:null;
+    return {date,p60,p120,volume,tags:ids};
   }
-  function collect(rows,date) {
+  function analyze(bars,date) {
+    const q=measure(bars,date);
+    return q && q.volume>=1.2 && q.volume<=2 && q.tags.length?q:null;
+  }
+  function collect(rows,date,{min=75,max=101,ceiling=3,counts}={}) {
     const stocks=new Map();
     for (const row of rows) {
       const s=row.strength;
       if (row.error || row.cached || row.date!==date || !row.lead || !row.up?.length ||
-          !row.failed || !s?.ratio || ![90,100].includes(s.available) || !(s.score>=75)) continue;
+          !row.failed || !s?.ratio || ![90,100].includes(s.available) || !(s.score>=min && s.score<max)) continue;
+      if (counts) counts.boards++;
       const preview=s.intraday?'盘中':s.available<100?'暂评':'';
       for (const q of row.members) {
-        if (q.date!==date || !(q.amount>0 && q.price>0) || !Number.isFinite(q.change) || q.change>=3 ||
+        counts?.members.add(q.code);
+        if (q.date!==date || !(q.amount>0 && q.price>0) || !Number.isFinite(q.change) ||
             !/^(sh6|sz[03])\d{5}$/.test(q.symbol) || !q.name || /ST|退/i.test(q.name) || q.code===row.lead.code) continue;
+        counts?.usable.add(q.code);
+        if (q.change>=ceiling) continue;
         if (!stocks.has(q.code)) stocks.set(q.code,{...q,boards:[]});
         const item=stocks.get(q.code);
         item.boards.push({id:row.board.id,name:row.board.name,score:s.score,preview});
@@ -138,7 +145,7 @@ const resonanceRules = (() => {
     }
     return result;
   }
-  return {s7Models,confirmS7,layers,label,tags,history,stats,market,analyze,collect,classify};
+  return {s7Models,confirmS7,layers,label,tags,history,stats,market,measure,analyze,collect,classify};
 })();
 if (typeof module!=='undefined') module.exports=resonanceRules;
 
@@ -155,6 +162,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
   const stamp=()=>stockClock().slice(11,19);
   let replay=false,filter='',live=[],job=null,active=false,ready=false;
   let checkedAt=0,liveStatus='',marketPass=null;
+  const radar=sectorRadar.create({el,esc,stockButton,nameToId,income});
   let s7=null;
   function s7Table() {
     const period=el('S7Period').value;
@@ -241,6 +249,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
     job.abort();
     job=null;
     busy(false);
+    el('TrackProgress').textContent='已停止';
     el('S7Status').textContent='本次确认已停止，下方为历史回测。';
     status.textContent='已停止。请重新扫描以获取完整结果。';
   }
@@ -293,12 +302,12 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
   function restore(key,calendar) {
     try {
       const data=JSON.parse(localStorage.getItem(snapshotKey));
-      if (!data || !data.s7?.complete || data.key!==key || !Array.isArray(data.rows) || !data.rows.length ||
+      if (!data?.radar || !data.s7?.complete || data.key!==key || !Array.isArray(data.rows) || !data.rows.length ||
           !data.rows.every(row=>Number.isInteger(row.strength?.score) &&
             calendar.slice(-3,-1).every(d=>scores.point(row,d))) ||
           !data.hits.every(q=>/^\d{6}$/.test(q.code) && q.date===calendar.at(-1) &&
             q.tags.every(id=>ids.includes(id)) && q.boards.every(b=>Number.isInteger(b.score) && !b.preview))) return false;
-      live=data.hits; s7=data.s7;
+      live=data.hits; s7=data.s7; radar.display(data.radar);
       showPrior(data.rows,calendar,'');
       render();
       note('已核对交易日 · 收盘缓存 · '+data.message);
@@ -313,13 +322,14 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const compact=rows.map(({board,strength})=>({board,strength:{score:strength.score,available:strength.available}}));
       const last=localStorage.getItem(snapshotKey);
       if (last && JSON.parse(last).key!==key) localStorage.setItem(snapshotKey+'.prev',last);
-      localStorage.setItem(snapshotKey,JSON.stringify({key,rows:compact,hits:live,s7,message:status.textContent}));
+      localStorage.setItem(snapshotKey,JSON.stringify({key,rows:compact,hits:live,s7,radar:radar.snapshot(),message:status.textContent}));
     } catch {} // Storage may be disabled. A fresh scan still works.
   }
   async function run(force=false) {
     if (!active || replay || !panel.open || job) return;
     job=new AbortController();
     const {signal}=job;
+    radar.reset();
     ready=false; marketPass=null; live=[]; s7=null; filter=''; render(); busy(true);
     el('Market').textContent='';
     el('Prior').hidden=true;
@@ -342,7 +352,8 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const closed=m.date<now.slice(0,10) || now.slice(11,16)>='15:10';
       const marketKey=(dates,v)=>JSON.stringify([dates.slice(-3),v.close,v.ma5,v.ma20,v.pass]);
       const key=marketKey(calendar,m);
-      if (closed && !force && restore(key,calendar)) return;
+      const needHistory=radar.read(calendar,ongoing,force);
+      if (closed && !force && radar.hasClose(m.date) && restore(key,calendar)) return;
       let prev=null;
       if (!m.pass && bars.length>=21 && bars.at(-2).date===calendar.at(-2)) {
         try { prev=rule.market(bars.slice(0,-1)); } catch {} // E9 today still works.
@@ -364,7 +375,9 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       await batch(boards,signal,loadBoard,'核对沪深行业成分');
       if (retry.length) await batch(retry.splice(0),signal,loadBoard,'重试缺失的行业行情');
       if (!rows.length) throw Error('行业成分行情缺失或日期不符');
-      const warning=await sectorPrior.fill({rows,calendar,previous,poolsFor:feeds.poolReader(true),signal,note,scores,rank,strength:sectorStrength});
+      const historicPools=feeds.poolReader(true);
+      const capture=needHistory?{}:null;
+      const warning=await sectorPrior.fill({rows,calendar,previous,capture,poolsFor:historicPools,signal,note,scores,rank,strength:sectorStrength});
       signal.throwIfAborted();
       // Small batches respect the strength module’s per-request timeout.
       for(let i=0;i<rows.length;i+=10) {
@@ -375,6 +388,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       showPrior(rows,calendar,warning);
       const valid=rows.filter(r=>r.strength?.ratio && r.strength.score!=null);
       if (!valid.length) throw Error('中军量能或板块评分不足，无法完成筛选');
+      radar.ranking(valid);
       const warm=valid.filter(r=>!r.strength.complete).length;
       const cacheable=closed && !warm && !warning && valid.length===rows.length &&
         valid.length>=boards.length*.95 && valid.every(r=>!r.strength.intraday && r.strength.available===100);
@@ -414,13 +428,24 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
         (incomplete?'数据不全，仅列可核实结果 · ':'')+totals+' · 合计 '+confirmed.length+' 只（去重）'+
         (missing?' · '+missing+' 个行业缺前日综合评分':'')+(lost?' · '+lost+' 只前日日线缺失':'');
       s7={complete:!incomplete && (m.pass || !!prev),hits:confirmed.sort((a,b)=>a.code.localeCompare(b.code)),message};
-      const stocks=rule.collect(valid,m.date);
+      const plan=sectorRadar.plan(rule,valid,m.date);
+      const stocks=plan.strict;
+      const metrics=new Map();
+      async function getBars(code) {
+        if (!adjusted.has(code)) {
+          const {bars}=await fetchStockHistory(nameToId(code),'1',165,signal);
+          signal.throwIfAborted();
+          adjusted.set(code,bars);
+        }
+        return adjusted.get(code);
+      }
       let failed=0;
       const hits=[];
       await batch(stocks,signal,async stock=>{
         try {
-          const bars=adjusted.get(stock.code) || (await fetchStockHistory(nameToId(stock.code),'1',150,signal)).bars;
-          const result=rule.analyze(bars,m.date);
+          const daily=await getBars(stock.code);
+          const result=rule.analyze(daily,m.date);
+          metrics.set(stock.code,result||rule.measure(daily,m.date));
           if (result) hits.push({...stock,...result});
         } catch {
           signal.throwIfAborted();
@@ -430,17 +455,47 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       signal.throwIfAborted();
       const priority=q=>q.tags.includes('R3')?0:q.tags.includes('R8')?1:2;
       live=hits.sort((a,b)=>priority(a)-priority(b)||b.boards[0].score-a.boards[0].score||a.code.localeCompare(b.code));
-      const {formal,watch,pending}=rule.classify(live,marketPass);
+      const groups=rule.classify(live,marketPass);
+      const {formal,watch,pending}=groups;
       const resultText=marketPass?'收盘命中 '+formal.length+' 只 · 观察 '+pending.length+' 只':
         'E9 观察名单 '+watch.length+' 只 · 盘中或暂评 '+pending.length+' 只 · 正式信号 0 只';
       const peak=Math.max(...valid.map(r=>r.strength.score));
       const checked=stocks.length?'已核对 '+(stocks.length-failed)+' / '+stocks.length+' 只股票'+
         (failed?'（日线缺失 '+failed+' 只）':''):
         peak<75?'行业最高 '+peak+' 分，未达到 75 分门槛':'暂无符合补涨初筛条件的股票';
-      note(stamp()+' · '+coverage+' · '+checked+' · '+resultText+
-        (failed||valid.length<boards.length?'，仅统计可用数据。':'。'));
+      const summary=stamp()+' · '+coverage+' · '+checked+' · '+resultText+
+        (failed||valid.length<boards.length?'，仅统计可用数据。':'。');
+      note(summary);
       render();
-      if (cacheable && !failed && !retry.length) storeClose(key,valid);
+      let extraFailed=0;
+      const strictCodes=new Set(stocks.map(q=>q.code));
+      const extra=[...plan.stocks.keys()].filter(code=>!strictCodes.has(code));
+      await batch(extra,signal,async code=>{
+        try { metrics.set(code,rule.measure(await getBars(code),m.date)); }
+        catch {signal.throwIfAborted();extraFailed++;}
+      },'核对潜伏与接近触发标的');
+      signal.throwIfAborted();
+      const stats=sectorRadar.summarize(plan,metrics,m,groups,valid,boards.length,failed+extraFailed);
+      radar.display(stats);
+      if (!ongoing) radar.save(sectorRadar.entry(m.date,m,groups,confirmed,stats,'本机收盘',
+        incomplete||failed||extraFailed||(!m.pass && !prev)));
+      // A failed historical feed cannot erase or promote current signals.
+      try {
+        if (capture && !capture.series) {
+          await sectorPrior.fill({rows,calendar,previous:[],capture,poolsFor:historicPools,signal,note,
+            scores:{point:()=>null,remember(){},save(){}},rank,strength:sectorStrength});
+        }
+        const tracked=await radar.track({calendar,force,index:bars,series:capture?.series,rows,poolsFor:historicPools,
+          rank,strength:sectorStrength,prior:sectorPrior,rule,batch,signal,getBars,partial:retry.length>0});
+        if (tracked && cacheable && !failed && !extraFailed && !retry.length) {
+          note(summary);
+          storeClose(key,valid);
+        }
+      } catch {
+        signal.throwIfAborted();
+        el('TrackProgress').textContent='追踪更新未完成，可重新筛选';
+      }
+      note(summary);
     } catch(error) {
       ready=false;
       if (!signal.aborted) {
