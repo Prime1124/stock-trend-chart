@@ -88,3 +88,12 @@ test('backfill uses prior-session candidates for S7, excludes future prices and 
   assert.deepEqual(records[0].items[0].labels,['S7-F × R8','S7-B × R1']);
   assert.ok(records[1].items[0].labels[0].startsWith('E9 观察'));
 });
+test('backup adjusts historical OHLC by ex-date, keeps share volume and rejects missing factors',()=>{
+  const bars=['2026-08-05','2026-08-06'].map(day=>({day,open:20,close:22,low:18,high:24,volume:32000}));
+  const factors={total:2,data:[{d:'2026-08-06',f:'1'},{d:'1900-01-01',f:'2'}]};
+  const [before,after]=radar.adjustSina(bars,factors);
+  assert.deepEqual(before,{date:'2026-08-05',open:10,close:11,low:9,high:12,vol:320});
+  assert.equal(after.close,22);
+  assert.throws(()=>radar.adjustSina(bars,{total:1,data:factors.data.slice(0,1)}));
+  assert.throws(()=>radar.adjustSina(bars,{total:2,data:[]}));
+});

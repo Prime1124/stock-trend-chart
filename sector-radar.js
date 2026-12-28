@@ -2,6 +2,52 @@
 
 // Supplementary views never feed the formal or S7 lists.
 const sectorRadar=(()=>{
+  // GitHub Pages may not have cross-origin access to either adjusted feed.
+  // Never substitute unadjusted candles for price-position tests.
+  function adjustSina(rows,factors) {
+    const events=factors?.data;
+    if (!Array.isArray(events) || !events.length || +factors.total!==events.length ||
+        events.some((e,i)=>!/^\d{4}-\d\d-\d\d$/.test(e.d) || !(+e.f>0) ||
+          !Number.isFinite(+e.f) || (i && e.d>=events[i-1].d))) throw Error('前复权因子不完整');
+    const latest=events.find(e=>e.d<=rows.at(-1)?.day);
+    if (!latest) throw Error('缺少最新复权因子');
+    return rows.map(b=>{
+      const event=events.find(e=>e.d<=b.day);
+      if (!event) throw Error('缺少历史复权因子');
+      const price=x=>Math.round(+x*100*latest.f/event.f)/100;
+      return {date:b.day,open:price(b.open),close:price(b.close),high:price(b.high),low:price(b.low),vol:+b.volume/100};
+    });
+  }
+  function factorFile(ticker,signal) {
+    return new Promise((resolve,reject)=>{
+      signal.throwIfAborted();
+      const key=ticker+'qfq',script=document.createElement('script');
+      const cancel=()=>finish(null);
+      const timer=setTimeout(cancel,6500);
+      function finish(payload) {
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        signal.removeEventListener('abort',cancel);
+        script.remove();
+        window[key]=undefined;
+        if (signal.aborted) reject(signal.reason);
+        else if (payload) resolve(payload);
+        else reject(Error('新浪复权因子不可用'));
+      }
+      signal.addEventListener('abort',cancel,{once:true});
+      window[key]=undefined;
+      script.onload=()=>finish(window[key]);
+      script.onerror=cancel;
+      script.src='https://finance.sina.com.cn/realstock/company/'+ticker+'/qfq.js';
+      document.head.append(script);
+    });
+  }
+  async function fallback(symbol,limit,signal) {
+    if (!/^(1\.6|0\.[03])\d{5}$/.test(symbol)) throw Error('无效的沪深股票');
+    const ticker=(symbol.startsWith('1.')?'sh':'sz')+symbol.slice(2);
+    const [bars,factors]=await Promise.all([publicSinaHistory(symbol,limit,signal),factorFile(ticker,signal)]);
+    return adjustSina(bars,factors);
+  }
   const archiveKey='leaders.radar.ten.v1';
   const tagName=s=>s==='120Q2'?'120日 Q2':s;
   const pct=n=>Number.isFinite(n)?n.toFixed(2)+'%':'—';
@@ -221,7 +267,7 @@ const sectorRadar=(()=>{
         ' 倍　60日 '+pct(q.p60)+'　120日 '+pct(q.p120)+'</div><div class="rad-gap">'+esc(q.missing.join(' · '))+'</div></article>').join('');
       el('RadarList').scrollTop=0;
       el('RadarEmpty').hidden=!!rows.length;
-      el('RadarEmpty').textContent=active==='warm'?'可核对的 60～74 分行业中，暂无同时通过个股量价和位置条件的标的。':
+      el('RadarEmpty').textContent=current.failed?'有 '+current.failed+' 只日线读取失败，名单可能遗漏标的，请重新筛选。':active==='warm'?'可核对的 60～74 分行业中，暂无同时通过个股量价和位置条件的标的。':
         '暂无接近触发的标的。可查看上方各步剩余数量。';
     }
     el('Warm').onclick=()=>{active='warm';drawRows();};
@@ -343,6 +389,6 @@ const sectorRadar=(()=>{
     }
     return {display,ranking,reset,read,save,track,snapshot:()=>current,hasClose:date=>records.some(r=>r.date===date)};
   }
-  return {create,top,assess,performance,merge,entry,plan,summarize,backfill};
+  return {adjustSina,fallback,create,top,assess,performance,merge,entry,plan,summarize,backfill};
 })();
 if (typeof module!=='undefined') module.exports=sectorRadar;

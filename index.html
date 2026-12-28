@@ -365,7 +365,7 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
               <div id="rxRadarList" class="rx-grid"></div>
               <p id="rxRadarEmpty" class="rx-note"></p>
               <details class="dash-method"><summary>潜伏和提醒如何判定？</summary>
-                <p>潜伏观察池只把行业门槛调为 60～74 分，其余个股规则保持不变。同股优先显示达到 75 分的行业。逐步筛选只统计原模型，行业成分按股票代码去重，剔除各行业龙头、ST、退市及无成交股。</p>
+                <p>潜伏观察池只把行业门槛调为 60～74 分，其余个股规则保持不变。同股优先显示达到 75 分的行业。东方财富、腾讯前复权行情不可用时，使用新浪日线和复权因子计算，不同来源的价格可能略有差异。逐步筛选只统计原模型，行业成分按股票代码去重，剔除各行业龙头、ST、退市及无成交股。</p>
                 <p>接近触发要求行业至少 70 分，行业评分、涨幅、量能和价格位置最多一项未达标。涨幅仍须低于 4%，量能在 1.1～2.1 倍内，价格位置离最近的 R8 或 120 日 Q2 区间不超过 2 个百分点。另列 E9、盘中及暂评状态。两栏可能重叠，提醒不影响正式名单与 S7。</p>
               </details>
             </div>
@@ -3451,8 +3451,8 @@ document.addEventListener('market-stock-loaded', () => {
 <script src="./sector-samples.js?v=1"></script>
 <script src="./sector-prior.js?v=4"></script>
 <script src="./sector-recent.js?v=1"></script>
-<script src="./sector-radar.js?v=1"></script>
-<script src="./sector-resonance.js?v=5"></script>
+<script src="./sector-radar.js?v=2"></script>
+<script src="./sector-resonance.js?v=6"></script>
 <script src="./sector-board.js?v=6"></script>
 <script src="./limit-market.js?v=2"></script>
 <script src="./limit-review.js?v=6"></script>

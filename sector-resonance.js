@@ -401,10 +401,21 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const oldStocks=rule.collect(sources,prev?.date);
       const priorList=saved || [];
       const adjusted=new Map();
-      let lost=0;
+      let lost=0,alternate=0;
+      async function dailyBars(code,limit) {
+        const id=nameToId(code);
+        try {
+          const {bars}=await fetchStockHistory(id,'1',limit,signal);
+          if (bars.at(-1)?.date===m.date || bars.at(-1)?.date===prev?.date && limit===155) return bars;
+        } catch {signal.throwIfAborted();}
+        const bars=await sectorRadar.fallback(id,limit,signal);
+        signal.throwIfAborted();
+        alternate++;
+        return bars;
+      }
       if (oldStocks.length) await batch(oldStocks,signal,async stock=>{
         try {
-          const {bars}=await fetchStockHistory(nameToId(stock.code),'1',155,signal);
+          const bars=await dailyBars(stock.code,155);
           if (bars.at(-1)?.date===m.date) adjusted.set(stock.code,bars);
           const result=rule.analyze(bars.filter(b=>b.date<=prev.date),prev.date);
           if (result) priorList.push({...stock,...result});
@@ -433,7 +444,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const metrics=new Map();
       async function getBars(code) {
         if (!adjusted.has(code)) {
-          const {bars}=await fetchStockHistory(nameToId(code),'1',165,signal);
+          const bars=await dailyBars(code,165);
           signal.throwIfAborted();
           adjusted.set(code,bars);
         }
@@ -463,7 +474,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const checked=stocks.length?'已核对 '+(stocks.length-failed)+' / '+stocks.length+' 只股票'+
         (failed?'（日线缺失 '+failed+' 只）':''):
         peak<75?'行业最高 '+peak+' 分，未达到 75 分门槛':'暂无符合补涨初筛条件的股票';
-      const summary=stamp()+' · '+coverage+' · '+checked+' · '+resultText+
+      let summary=stamp()+' · '+coverage+' · '+checked+' · '+resultText+
         (failed||valid.length<boards.length?'，仅统计可用数据。':'。');
       note(summary);
       render();
@@ -476,6 +487,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       },'核对潜伏与接近触发标的');
       signal.throwIfAborted();
       const stats=sectorRadar.summarize(plan,metrics,m,groups,valid,boards.length,failed+extraFailed);
+      if (alternate) summary+=' · 新浪日线与复权因子补充 '+alternate+' 次';
       radar.display(stats);
       if (!ongoing) radar.save(sectorRadar.entry(m.date,m,groups,confirmed,stats,'本机收盘',
         incomplete||failed||extraFailed||(!m.pass && !prev)));
