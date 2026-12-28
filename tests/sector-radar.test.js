@@ -97,3 +97,21 @@ test('backup adjusts historical OHLC by ex-date, keeps share volume and rejects 
   assert.throws(()=>radar.adjustSina(bars,{total:1,data:factors.data.slice(0,1)}));
   assert.throws(()=>radar.adjustSina(bars,{total:2,data:[]}));
 });
+test('a timed-out industry request discards late JSONP and leaves the retry intact',async()=>{
+  const page=require('node:fs').readFileSync(require.resolve('../index.html'),'utf8');
+  const src=page.slice(page.indexOf('let sinaFundsRequest ='),page.indexOf('function mainFlowSnapshot'));
+  const win={},timers=[];
+  const ctx={window:win,URL,URLSearchParams,document:{head:{append(){}},createElement:()=>({remove(){}})},
+    setTimeout:fn=>timers.push(fn),clearTimeout:()=>{}};
+  require('node:vm').runInNewContext(src,ctx);
+  const request=()=>ctx.readSinaFunds('https://example.org/','prices',{});
+  const first=request();
+  timers[0]();
+  await assert.rejects(first,/超时/);
+  const second=request();
+  win.__marketFunds1('stale');
+  assert.equal(win.__marketFunds1,undefined);
+  win.__marketFunds2('fresh');
+  assert.equal(await second,'fresh');
+  assert.equal(win.__marketFunds2,undefined);
+});

@@ -3721,20 +3721,34 @@ function readSinaFunds(base, method, params) {
     const url = new URL(base + callback + '/' + method);
     url.search = new URLSearchParams({ ...params, random: Date.now() });
     const script = document.createElement('script');
-    const timer = setTimeout(() => finish(new Error('新浪资金接口超时')), 6000);
-    function finish(error, payload) {
-      clearTimeout(timer);
+    // Removing a JSONP script does not always cancel an in-flight response.
+    // Discard late replies without letting them reach a subsequent scan.
+    let done = false;
+    function release() {
       delete window[callback];
+      script.onload = script.onerror = null;
       script.remove();
+    }
+    const timer = setTimeout(() => {
+      done = true;
+      window[callback] = release;
+      script.onload = script.onerror = release;
+      setTimeout(release, 120000);
+      script.remove();
+      reject(new Error('新浪资金接口超时'));
+    }, 6000);
+    function finish(error, payload) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      release();
       if (error) reject(error);
       else resolve(payload);
     }
     window[callback] = payload => finish(null, payload);
     script.charset = 'gbk';
     script.onerror = () => finish(new Error('新浪资金接口无法连接'));
-    script.onload = () => {
-      if (window[callback]) finish(new Error('新浪资金接口未回调'));
-    };
+    script.onload = () => finish(new Error('新浪资金接口未回调'));
     script.src = url.href;
     document.head.append(script);
   });
