@@ -163,6 +163,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
   let replay=false,filter='',live=[],job=null,active=false,ready=false;
   let checkedAt=0,liveStatus='',marketPass=null;
   const radar=sectorRadar.create({el,esc,stockButton,nameToId,income});
+  const portfolio=typeof createSectorPortfolio==='function' ? createSectorPortfolio({esc,stockButton,nameToId}) : null;
   let s7=null;
   function s7Table() {
     const period=el('S7Period').value;
@@ -246,6 +247,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
   function stop() {
     if (!job) return;
     ready=false;
+    portfolio?.notice('已停止更新，保留上次日结。');
     job.abort();
     job=null;
     busy(false);
@@ -329,6 +331,7 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
     if (!active || replay || !panel.open || job) return;
     job=new AbortController();
     const {signal}=job;
+    portfolio?.notice('正在同步行情，以下为上次日结。');
     radar.reset();
     ready=false; marketPass=null; live=[]; s7=null; filter=''; render(); busy(true);
     el('Market').textContent='';
@@ -352,9 +355,27 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const closed=m.date<now.slice(0,10) || now.slice(11,16)>='15:10';
       const marketKey=(dates,v)=>JSON.stringify([dates.slice(-3),v.close,v.ma5,v.ma20,v.pass]);
       const key=marketKey(calendar,m);
+      let alternate=0,prev=null;
+      const raw=new Map();
       const needHistory=radar.read(calendar,ongoing,force);
-      if (closed && !force && radar.hasClose(m.date) && restore(key,calendar)) return;
-      let prev=null;
+      const syncPlan=async (getBars,restricted=[],records=radar.archive())=>{
+        if(!portfolio) return;
+        try {
+          const dates=bars.filter(b=>b.vol>0 && (closed || b.date<m.date)).map(b=>b.date);
+          await portfolio.sync({dates,records,getBars,signal,restricted,closed,
+            getRaw:async code=>{
+              if(!raw.has(code))raw.set(code,fetchStockHistory(nameToId(code),'0',60,signal).then(data=>data.bars));
+              return raw.get(code);
+            }});
+        } catch {
+          signal.throwIfAborted();
+          portfolio.notice('组合日线未核对完成，保留上次日结。');
+        }
+      };
+      if (closed && !force && radar.hasClose(m.date) && restore(key,calendar)) {
+        await syncPlan(code=>dailyBars(code,165));
+        return;
+      }
       if (!m.pass && bars.length>=21 && bars.at(-2).date===calendar.at(-2)) {
         try { prev=rule.market(bars.slice(0,-1)); } catch {} // E9 today still works.
       }
@@ -401,12 +422,12 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
       const oldStocks=rule.collect(sources,prev?.date);
       const priorList=saved || [];
       const adjusted=new Map();
-      let lost=0,alternate=0;
+      let lost=0;
       async function dailyBars(code,limit) {
         const id=nameToId(code);
         try {
           const {bars}=await fetchStockHistory(id,'1',limit,signal);
-          if (bars.at(-1)?.date===m.date || bars.at(-1)?.date===prev?.date && limit===155) return bars;
+          if (bars.at(-1)?.date===m.date || limit===155 && bars.at(-1)?.date===prev?.date) return bars;
         } catch {signal.throwIfAborted();}
         const bars=await sectorRadar.fallback(id,limit,signal);
         signal.throwIfAborted();
@@ -478,6 +499,12 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
         (failed||valid.length<boards.length?'，仅统计可用数据。':'。');
       note(summary);
       render();
+      const restricted=rows.flatMap(row=>(row.members||[]).filter(q=>/ST|退/i.test(q.name)).map(q=>q.code));
+      // Publish the confirmed list before the optional, longer radar backfill.
+      const recent=radar.archive().filter(d=>d.date!==m.date);
+      if(closed)recent.push(sectorRadar.entry(m.date,m,groups,confirmed,{warm:[],near:[]},'本机收盘',
+        incomplete||failed||(!m.pass&&!prev)));
+      await syncPlan(getBars,restricted,recent);
       let extraFailed=0;
       const strictCodes=new Set(stocks.map(q=>q.code));
       const extra=[...plan.stocks.keys()].filter(code=>!strictCodes.has(code));
@@ -507,10 +534,12 @@ function createSectorResonance({sectorQuotes,feeds,scores,rank,stockButton,esc,f
         signal.throwIfAborted();
         el('TrackProgress').textContent='追踪更新未完成，可重新筛选';
       }
+      if(needHistory) await syncPlan(getBars,restricted);
       note(summary);
     } catch(error) {
       ready=false;
       if (!signal.aborted) {
+        portfolio?.notice('行情同步未完成，保留上次日结，请重新筛选。');
         el('S7Status').textContent='本次行情核对未完成，下方为历史回测。';
         note('筛选未完成 · '+error.message+'。可刷新重试或查看历史信号。');
       }

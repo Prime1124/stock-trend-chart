@@ -128,6 +128,7 @@ const sectorRadar=(()=>{
       if (q.preview) return;
       if (!rows.has(q.code)) rows.set(q.code,{code:q.code,name:q.name,labels:[]});
       const item=rows.get(q.code);
+      if(q.boards?.[0]?.score!=null) item.score=q.boards[0].score;
       if (!item.labels.includes(label)) item.labels.push(label);
     }
     for (const q of [...groups.formal,...groups.watch]) add(q,(market.pass?'正式':'E9 观察')+' · '+q.tags.map(tagName).join(' / '));
@@ -387,7 +388,7 @@ const sectorRadar=(()=>{
         (error?' · 补算中断':'')+(missed?' · '+missed+' 只报价更新失败':'');
       return !error && !missed;
     }
-    return {display,ranking,reset,read,save,track,snapshot:()=>current,hasClose:date=>records.some(r=>r.date===date)};
+    return {display,ranking,reset,read,save,track,archive:()=>records,snapshot:()=>current,hasClose:date=>records.some(r=>r.date===date)};
   }
   return {adjustSina,fallback,create,top,assess,performance,merge,entry,plan,summarize,backfill};
 })();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A 股市场工作台</title>
 <link rel="stylesheet" href="./limit-review.css?v=4">
-<link rel="stylesheet" href="./sector-board.css?v=9">
+<link rel="stylesheet" href="./sector-board.css?v=10">
 <link rel="stylesheet" href="./pattern-screen.css?v=1">
 <link rel="stylesheet" href="./probe-screen.css?v=1">
 <link rel="stylesheet" href="./wave-screen.css?v=1">
@@ -337,6 +337,32 @@ body:has(.fullscreen-in-page)>header,main:has(.fullscreen-in-page)>:not(.layout)
         <div id="rxStatus" role="status"></div>
         <progress id="rxProgress" hidden></progress>
         <div id="rxAudit">
+          <details id="rxPortfolio" class="pf" open>
+            <summary>组合模拟 <span id="pfLabel">C10 动态分配 · N3 等 5 天</span></summary>
+            <div class="pf-inner">
+              <div class="pf-controls">
+                <label>资金分配<select id="pfMode" class="dash-button"></select></label>
+                <label>精选等待期<select id="pfWait" class="dash-button"><option value="3">最多 3 天</option><option value="5" selected>最多 5 天</option></select></label>
+                <label>初始资金（万元）<input class="dash-button" type="number" min="1" max="100000" step="0.01" id="pfCapital" value="100"></label>
+                <button type="button" class="dash-button" id="pfApply">应用并重算</button>
+              </div>
+              <div id="pfPolicy"></div>
+              <div class="pf-note" id="pfState" role="status"></div>
+              <div id="pfData"></div>
+              <details class="pf-study">
+                <summary>账户历史回测 <span id="pfHistoric"></span></summary>
+                <div id="pfHistory"></div>
+                <p>固定历史样本，初始 100 万元。全期 2022-01-04 至 2026-10-30，行业信号截至 2026-09-30。近期从 2025-01-02 空仓重启。剔除组均在筛选前去掉 002855。成本已扣除，未经独立样本验证。</p>
+              </details>
+              <details class="pf-guide">
+                <summary>信号、持仓与数据说明</summary>
+                <p>只跟踪 E9 正式入选和 S7 收盘确认。信号日记作 D，直接仓次日开盘模拟买入。N3 从 D+1 开始，首次出现成交量严格小于 D 日的一半、下影线为正且至少为实体两倍并占全天振幅一半以上，下一交易日开盘模拟买入。</p>
+                <p>每日合计最多建仓 3 只，最多持有 5 只。先 N3 后直接，同类先 E9 再 S7，依次按 R3、其他 R8、其他 120 日 Q2、行业评分及代码排序。已持股不加仓、不改期限。开盘涨停、停牌或数据不足跳过，科创板至少 200 股，其余 100 股起。</p>
+                <p>买入日为第 0 天，直接仓第 3 个交易日、N3 仓第 13 个交易日收盘模拟卖出，收盘跌停或缺报价顺延。卖出资金次日可用。双边佣金万分之 2.5（每笔最低 5 元）、过户费万分之 0.1、滑点各 0.05%，卖出印花税 0.05%。</p>
+                <p>打开多周期共振时随筛选更新，首次从近 10 个交易日的可用名单开始，此后本浏览器保留日结记录。按上证交易日和可得前复权日线估算，除权、停牌、特殊涨跌幅和历史 ST 状态可能有误。长时间未打开会漏记信号。设置切换按已存行情重新模拟，不连接券商，不会真实下单。</p>
+              </details>
+            </div>
+          </details>
           <details class="dash-method" id="rxPrior" hidden>
             <summary id="rxPriorTitle"></summary>
             <p id="rxPriorNote"></p>
@@ -3451,8 +3477,9 @@ document.addEventListener('market-stock-loaded', () => {
 <script src="./sector-samples.js?v=1"></script>
 <script src="./sector-prior.js?v=4"></script>
 <script src="./sector-recent.js?v=1"></script>
-<script src="./sector-radar.js?v=2"></script>
-<script src="./sector-resonance.js?v=6"></script>
+<script src="./sector-radar.js?v=3"></script>
+<script src="./sector-portfolio.js?v=1"></script>
+<script src="./sector-resonance.js?v=7"></script>
 <script src="./sector-board.js?v=6"></script>
 <script src="./limit-market.js?v=2"></script>
 <script src="./limit-review.js?v=6"></script>
