@@ -37,6 +37,10 @@ function add(){
   add();
   const feed=rules.evaluate(universe,index.slice(-75),archive).v41;
   if(feed.groups<40 || feed.board<2800 || (prior && feed.board<.95*prior.board)) throw Error('行情覆盖不足');
+  // Preserve as-of rankings through subsequent ex-dates and changes in ST status.
+  const previous=new Map((prior?.warnings||[]).map(w=>[w.date,w]));
+  feed.warnings=feed.warnings.map(w=>w.date<date && previous.has(w.date)?previous.get(w.date):w);
+  if(feed.warnings.length!==5 || feed.warnings.at(-1).date!==date) throw Error('预警日期不完整');
   if(prior && prior.date<date){
     if(!feed.dates.includes(prior.date)) throw Error('需补齐缺失的收盘日');
     feed.signals=feed.signals.filter(r=>r.date>prior.date).concat(prior.signals.filter(r=>feed.dates.includes(r.date)));
@@ -46,6 +50,6 @@ function add(){
     (feed.dates[0]<='2026-12-31'?'2026-12-29 至 31 日用月末 ST 名单，29、30 日换手按成交量推算。':'')+
     (latest?'腾讯收盘快照，20 日均成交额仅核对正值。':'')+
     (feed.signals.some(r=>r.estimated)||feed.watch.some(r=>r.estimated)?'部分历史换手或成交额为估计值。':'');
-  console.log(date,feed.board,feed.groups,[5,10,20].map(n=>rules.windowRows(feed,n).length),feed.watch.length);
+  console.log(date,feed.board,feed.groups,[5,10,20].map(n=>rules.windowRows(feed,n).length),feed.watch.length,feed.warnings.map(w=>w.rows.length));
   fs.writeFileSync(file,JSON.stringify(feed,(k,v)=>typeof v==='number'?+v.toFixed(10):v)+'\n');
 })();

@@ -124,3 +124,51 @@ test('V4.1 sorting preserves original distance order, eligibility and global ran
   const sorted=scoreModel.order(require('../single-v41.json').watch);
   assert(sorted.every((r,i)=>!r.rating || (r.rating.rank===i+1 && r.rating.score>=1 && r.rating.score<=100)));
 });
+const early=require('../single-early.js');
+test('Provisional waves are visible before the red bar and invariant to future prices',()=>{
+  let seed=288,x=22;
+  const bars=Array.from({length:150},(_,i)=>{
+    const o=x;
+    seed=seed*16807%2147483647;
+    x=Math.round((o+(seed/2147483647-.5)*2)*100)/100;
+    return {d:'d'+(100+i),o,c:x,l:Math.min(o,x)-.1,h:Math.max(o,x)+.1,adv:1,turn:3};
+  });
+  const history=(a,code='600000')=>r.observe(a,code,'测试','1','');
+  const prefix=bars.slice(0,145);
+  const e=history(prefix).at(-1).early;
+  assert.equal(e.wave,'d242');
+  assert.equal(e.fade,0);
+  assert.deepEqual(e,history(bars).find(t=>t.date==='d244').early);
+  assert(!history(prefix,'300001').at(-1).early);
+  assert.equal(history(prefix.slice(0,-1).concat({...prefix.at(-1),st:1})).at(-1).date,'d243');
+  assert.equal(early.threshold(e),20.38);
+  function sign(c){
+    let value;
+    r.observe(prefix.concat({d:'d245',o:c,c,h:c,l:c}),'600000','','1','',(i,s)=>value=s);
+    return value;
+  }
+  assert.equal(sign(20.37),-1);
+  assert.equal(sign(20.38),1);
+  const day=history(bars.slice(0,147)).at(-1);
+  assert(!day.early && day.waiting);
+});
+test('Frozen cross-section reproduces both model ranks without a symbol-specific rule',()=>{
+  const replay=require('../single-early-case.json');
+  assert.equal(replay.date,'2026-12-29');
+  assert.equal(replay.rows.length,348);
+  const row=early.order(replay.rows).find(t=>t.code==='601068');
+  assert.deepEqual([row.hit.rank,row.hit.score,row.red.rank,row.red.score],[268,32,228,28]);
+  assert.equal(early.threshold(row),3.76);
+  assert.deepEqual(early.rate({...row,code:'000001',name:'其他',future:1},'hit'),early.rate(row,'hit'));
+  assert.equal(early.order(replay.rows,'red')[0].red.rank,1);
+  assert(replay.rows.every(t=>r.main(t.code)&&t.interval>=10&&t.interval<=30&&t.ratio<=.8&&t.depth>0));
+});
+test('Five daily early-warning cross-sections remain separate from confirmed signals',()=>{
+  const feed=require('../single-v41.json');
+  assert.deepEqual(feed.warnings.map(w=>w.date),feed.dates.slice(-5));
+  for(const {date,rows} of feed.warnings){
+    assert.equal(new Set(rows.map(t=>t.code)).size,rows.length);
+    assert(rows.every(t=>t.wave<=date && r.main(t.code)));
+    assert(early.order(rows).every((t,i)=>t.hit.rank===i+1 && Number.isFinite(t.hit.raw) && Number.isFinite(t.red.raw)));
+  }
+});

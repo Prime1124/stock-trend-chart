@@ -62,3 +62,14 @@
 #v41List .v41-rating strong{color:#83e2cd;font-size:1.05rem}
 #v41List .v41-rating b{color:#e4eef9}
 @media(max-width:600px){#v41List .v41-rating{gap:3px 9px}#v41Tools .v41-study{padding:6px 8px}#v41Tools .v41-study :is(td,th){padding:7px 5px;font-size:.8rem}}
+#v41Ahead .v41-study{padding:7px 12px;border-radius:8px;background:#122533}
+#v41Ahead .v41-study summary{font-size:.9rem}
+#v41Ahead .v41-bar{justify-content:flex-start}
+#v41Ahead #v41Example{margin-left:auto}
+#v41List>.dash-button{display:block;margin:10px auto}
+@media(max-width:660px){
+ #v41Ahead #v41Example{margin-left:0}
+ #v41Ahead .v41-study{padding:6px 8px}
+ #v41Ahead .v41-study :is(td,th){padding:7px 4px;font-size:.8rem}
+ #v41Ahead select{flex:1 1 145px}
+}

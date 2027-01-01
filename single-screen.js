@@ -68,7 +68,7 @@ function createSingleScreen(sources) {
     by('Query').oninput=table;by('Filter').onchange=table;by('Export').onclick=download;
     by('Scan').onclick=run;
     by('Link').onclick=async()=>{
-      const pool=by('Recent').querySelector('#v41Watch').getAttribute('aria-pressed')==='true'?'&pool=watch':'';
+      const pool=recent.query();
       const url=new URL('?view=single&version='+version+pool,location.href).href;
       try{await navigator.clipboard.writeText(url);by('Link').textContent='已复制';setTimeout(()=>by('Link').textContent='复制本版网址',2000);}
       catch{window.prompt('复制策略网址',url);}

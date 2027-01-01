@@ -93,7 +93,7 @@ const singleRules = (() => {
     const dates=new Set(feed.dates.slice(-n));
     return feed.signals.filter(r=>dates.has(r.date));
   }
-  function observe(bars,code,name,industry,start) {
+  function observe(bars,code,name,industry,start,onMacd) {
     const close=bars.map(b=>b.c), tp=bars.map(b=>(b.h+b.l+b.c)/3);
     const sma=n=>close.map((_,i)=>mean(close,i,n));
     const [m3,m5,m10,m20]=[3,5,10,20].map(sma);
@@ -108,13 +108,14 @@ const singleRules = (() => {
     let fast=close[0],slow=fast,dea=0,wave=null,watch=null,flower=false,lastCross=-100,positive=false;
     for(let i=0;i<bars.length;i++) {
       const {d,o,c,h,l}=bars[i];
-      let technical;
+      let technical,early;
       if(isMain) {
         fast+=(c-fast)*2/13; slow+=(c-slow)*2/27;
         const dif=fast-slow;
         dea+=(dif-dea)*.2;
         const hist=2*(dif-dea), sign=Math.sign(hist), price=sign>0?h:l;
         const water=sign*dif>0 && sign*dea>0;
+        let confirmed;
         if (sign && wave?.sign!==sign) {
           if(wave) {
             const prev=last[wave.sign];
@@ -123,14 +124,30 @@ const singleRules = (() => {
               const gap=wave.at-prev.at;
               watch=wave.sign<0 && i>=83 && gap>=10 && gap<=30 ?
                 {i,floor:wave.price,decay:wave.peak/prev.peak,setup:d,interval:gap}:null;
+              if(watch && l>=watch.floor) confirmed=wave.start;
             }
             last[wave.sign]=wave;
           }
-          wave={sign,price,at:i,water,peak:Math.abs(hist)};
+          wave={sign,price,at:i,water,peak:Math.abs(hist),start:d};
         } else if(sign) {
           wave.peak=Math.max(wave.peak,Math.abs(hist));
           if((price-wave.price)*sign>0) Object.assign(wave,{price,at:i,water});
         }
+        // A provisional lower low in a still negative histogram. Never wait for the
+        // final low or final peak to decide if a stock was visible on this date.
+        if(i>=83 && sign<0 && d>=start && !bars[i].st && wave.water && last[-1]?.water) {
+          const prev=last[-1], interval=wave.at-prev.at, ratio=wave.peak/prev.peak;
+          if(wave.price<prev.price && ratio<=.8*(1+1e-12) && interval>=10 && interval<=30) {
+            // At the next close DIF must strictly exceed today's DEA to turn red.
+            const cut=(dea-fast*11/13+slow*25/27)/(2/13-2/27);
+            let vol=0;
+            for(let j=i-19;j<=i;j++) vol+=Math.abs(close[j]/close[j-1]-1);
+            early={wave:wave.start,interval,ratio,floor:wave.price,cut,
+              fade:1-Math.abs(hist)/wave.peak,depth:1-wave.price/prev.price,
+              vol:vol/20,bias:c/m20[i]-1,change:c/close[i-1]-1,loc:h>l?(c-l)/(h-l):.5};
+          }
+        }
+        if(onMacd) onMacd(i,sign,confirmed,early);
         const next=m5[i]>m10[i] && m10[i]>m20[i] && m5[i]>m5[i-1] && m10[i]>m10[i-1] &&
           m20[i]>m20[i-1] && m5[i]-m20[i]>m5[i-1]-m20[i-1]+1e-10;
         const pos=tp[i]-mean(tp,i,84)>1e-10;
@@ -148,7 +165,7 @@ const singleRules = (() => {
       }
       const waiting=watch && i===bars.length-1 && i-watch.i<10 ?
         project(close,tp,bbi,i,watch,flower,positive,lastCross,spread):undefined;
-      if(i>=19 && d>=start && !bars[i].st) days.push({waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
+      if(i>=19 && d>=start && !bars[i].st) days.push({early,waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
         m10:m10[i],m20:m20[i],r5:c/close[i-5]-1,r20:i>=20?c/close[i-20]-1:null,
         ranked:i>=59,technical,turn:bars[i].turn,adv:bars[i].adv});
     }
@@ -180,7 +197,7 @@ const singleRules = (() => {
     rank(valid,'median','hot');
     const pool=[];
     for(const {g,hot} of valid) for(const r of g) {
-      if(r.waiting) r.hot=hot;
+      if(r.waiting || r.early) r.hot=hot;
       if(!r.technical || !r.isMain || !(r.adv>0 && r.turn>=0 && r.turn<=20) ||
          hot>.50 || r.rsrank>1/3) continue;
       pool.push({...r,...r.technical,br,b3:br-prior,hot});
@@ -251,7 +268,9 @@ const singleRules = (() => {
     const distance=r=>r.bands.length?Math.min(...r.bands.map(([a,b])=>Math.max(a-r.c,r.c-b,0)/r.c)):Infinity;
     watch.sort((a,b)=>distance(a)-distance(b) || a.missing.length-b.missing.length || a.code.localeCompare(b.code));
     signals.sort((a,b)=>b.date.localeCompare(a.date) || a.code.localeCompare(b.code));
-    const v41={date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
+    const warnings=dates.slice(-5).map(date=>({date,rows:sessions.get(date).filter(r=>r.early)
+      .map(({early,code,name,c,hot,rsrank})=>({...early,code,name,c,hot,rsrank}))}));
+    const v41={warnings,date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
     return {...today,v41,date:dates[last],trend:t,restarts,seedCount:seeds.size};
   }
   return {windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};

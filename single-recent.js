@@ -2,6 +2,7 @@
 
 function createSingleRecent(root,{esc,stockClock},stock,percent) {
   const by=id=>root.querySelector('#v41'+id);
+  let early=new URLSearchParams(location.search).get('pool')==='early';
   let feed,waiting=new URLSearchParams(location.search).get('pool')==='watch',span=5,interval,loading=false,live=false;
   const price=x=>Number.isFinite(x)?x.toFixed(2):'—';
   const bands=r=>r.bands.map(([a,b])=>a===b?price(a):price(a)+'–'+price(b)).join(' 或 ');
@@ -12,9 +13,11 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     <div class="v41-bar">
       <div class="v41-toggle" role="group" aria-label="V4.1 信号状态">
         <button id="v41Recent" aria-pressed="true">最新信号</button><button id="v41Watch" aria-pressed="false">底背离待确认</button>
+        <button id="v41Early" aria-pressed="false">底背离提前预警</button>
       </div>
       <input id="v41Find" type="search" placeholder="股票名称或代码" aria-label="搜索 V4.1 股票">
     </div>
+    <div id="v41Ahead" hidden></div>
     <div id="v41Windows" class="v41-toggle" role="group" aria-label="最近交易日">${[5,10,20].map(n=>`<button data-days="${n}" aria-pressed="${span===n}">近 ${n} 日</button>`).join('')}</div>
     <div id="v41Tools" hidden>
       <div class="v41-bar">
@@ -39,6 +42,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       <p>实际高低价会改变 CCI，最低价不能跌破背离低点。换手率、成交额、行业与个股排名也要在当日收盘复核。价格区间仅供观察，触及不代表信号成立。</p>
     </details>
     <div id="v41Source" class="dash-muted"></div>`;
+  const ahead=createWarningPanel(by,{esc,stock,price,percent});
   function info(r) {
     return `背离确认 ${esc(r.setup)}　低点 ${price(r.floor)} 元　两低点相隔 ${r.interval} 根日线　绿柱峰值比 ${percent(r.decay)}<br>
       换手 ${price(r.turn)}%　行业排名 ${percent(r.hot)}（前 50%）　个股行业内排名 ${percent(r.rsrank)}（前 1/3）${r.estimated?'　含估算数据':''}`;
@@ -70,8 +74,9 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       <details><summary>查看入选依据</summary><p>${info(r)}<br>首次三线开花，收盘位于 MA5 至 1.08 倍 MA5 之间，MA3 上行。CCI84 为正且近 10 日上穿零轴。收盘高于上行 BBI，带宽扩大，20 日均成交额为正。</p></details></div>`;
   }
   function render() {
-    by('Windows').hidden=waiting;by('Tools').hidden=!waiting;
-    by('Recent').setAttribute('aria-pressed',String(!waiting));by('Watch').setAttribute('aria-pressed',String(waiting));
+    by('Windows').hidden=waiting||early;by('Ahead').hidden=!early;
+    by('Help').hidden=early;by('Early').setAttribute('aria-pressed',String(early));by('Tools').hidden=!waiting;
+    by('Recent').setAttribute('aria-pressed',String(!waiting&&!early));by('Watch').setAttribute('aria-pressed',String(waiting));
     if(!feed)return;
     for(const btn of root.querySelectorAll('[data-days]')){
       const n=+btn.dataset.days;
@@ -79,6 +84,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       btn.textContent='近 '+n+' 日 · '+singleRules.windowRows(feed,n).length;
     }
     by('Watch').textContent='底背离待确认 · '+feed.watch.length;
+    if(early){ahead.render(feed);return;}
     const q=by('Find').value.trim().toUpperCase();
     const rows=(waiting?v41Score.order(feed.watch,by('Sort').value):singleRules.windowRows(feed,span)).filter(r=>
       (r.code+r.name).toUpperCase().includes(q) && (!waiting || !by('Near').checked || r.bands.length));
@@ -114,8 +120,10 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     }catch{status(true);}
     finally{loading=false;}
   }
-  by('Recent').onclick=()=>{waiting=false;render();};
-  by('Watch').onclick=()=>{waiting=true;render();};
+  function switchMode(mode){
+    early=mode==='Early';waiting=mode==='Watch';by('Find').value='';render();
+  }
+  for(const id of ['Recent','Watch','Early'])by(id).onclick=()=>switchMode(id);
   by('Find').oninput=render;by('Near').onchange=render;by('Sort').onchange=render;
   render();
   for(const btn of root.querySelectorAll('[data-days]')) btn.onclick=()=>{span=+btn.dataset.days;render();};
@@ -124,6 +132,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     document.removeEventListener('visibilitychange',refresh);
   }
   return {
+    query(){return early?ahead.query():waiting?'&pool=watch':'';},
     open(){leave();refresh();interval=setInterval(refresh,600000);document.addEventListener('visibilitychange',refresh);},
     leave,
     scan(value){
