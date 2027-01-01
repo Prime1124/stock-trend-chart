@@ -54,3 +54,48 @@ test('First MA10 recovery after MA20 stabilization uses only prior seed and risi
   a[29].l=9;assert.equal(match().length,0);
   a[29].l=11;a[28].l=8;assert.equal(match().length,0);
 });
+test('V4.1 windows count market sessions including empty days and retain all same-day signals',()=>{
+  const dates=Array.from({length:20},(_,i)=>i+1);
+  const feed={dates,signals:[20,16,16,15,11,10,1].map(date=>({date}))};
+  assert.deepEqual([5,10,20].map(n=>r.windowRows(feed,n).length),[3,5,7]);
+});
+test('V4.1 returns the full set before sector tightening, breadth filtering and daily pick',()=>{
+  const rows=Array.from({length:30},(_,i)=>({...row,code:String(600000+i),industry:1+Math.floor(i/10),
+    isMain:true,ranked:true,above:true,technical:{},r5:(30-i)/100,adv:5,turn:i===1?20.1:20}));
+  const result=r.cross(rows,1);
+  assert.deepEqual(result.pool.map(x=>x.code),['600000','600002']);
+  assert.equal(result.first,null);
+});
+test('Next-close band agrees with the actual first flower, expires on a failed flower or broken low',()=>{
+  // Deterministic synthetic prices, no market data fixture needed.
+  let seed=288,x=22;
+  const bars=Array.from({length:150},(_,i)=>{
+    const o=x;
+    seed=seed*16807%2147483647;
+    x=Math.round((o+(seed/2147483647-.5)*2)*100)/100;
+    return {d:'d'+(100+i),o,c:x,l:Math.min(o,x)-.1,h:Math.max(o,x)+.1,adv:1,turn:3};
+  });
+  const observe=a=>r.observe(a,'600000','测试','1','').at(-1);
+  const w=observe(bars).waiting;
+  assert.equal(w.left,7);
+  assert.deepEqual(w.bands,[[22.95,23.60]]);
+  const next=(c,h=24.1,l=c,st=0)=>observe(bars.concat({d:'d250',o:c,h,l,c,adv:1,turn:3,st}));
+  for(const c of [22.94,22.95,23.60,23.61]) assert.equal(!!next(c).technical,c>=22.95 && c<=23.60);
+  assert(!next(22.95,22.95).technical);
+  assert(!next(22.95,22.95).waiting);
+  assert(!next(22.95,24.1,19.68).waiting);
+  assert.equal(next(22.95,24.1,22.95,1).date,'d249');
+});
+test('Published V4.1 feed has aligned sessions, unexpired watches and no secondary version gates',()=>{
+  const f=require('../single-v41.json');
+  assert.equal(f.dates.length,20);
+  assert.deepEqual([...new Set(f.dates)].sort(),f.dates);
+  assert.equal(f.dates.at(-1),f.date);
+  assert.equal(r.windowRows(f,20).length,f.signals.length);
+  for(const t of f.signals) assert(r.main(t.code) && t.turn<=20 && t.hot<=.5 && t.rsrank<=1/3+1e-10);
+  for(const t of f.watch) {
+    assert(r.main(t.code) && t.date===f.date && t.left>0 && t.left<=10 && t.floor<=t.c);
+    assert(!f.signals.some(s=>s.code===t.code && s.date===f.date));
+    for(const [a,b] of t.bands) assert(a<=b && a>=t.floor && b<=t.c*1.1+.005001);
+  }
+});

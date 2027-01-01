@@ -90,7 +90,7 @@ function createSingleScan(sources,progress) {
           const bars=await read(q,cal,signal);
           signal.throwIfAborted();
           days=singleRules.observe(bars,code,q.name,industry.get(code),start);
-          if(singleRules.main(code) && (days.some(t=>t.technical) || knownSeeds.has(code))) {
+          if(singleRules.main(code) && (days.some(t=>t.technical) || days.at(-1)?.waiting || knownSeeds.has(code))) {
             await enrich(q,bars,days,signal);
           }
           signal.throwIfAborted();

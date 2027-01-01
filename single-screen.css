@@ -33,3 +33,26 @@
 #marketSingle [hidden]{display:none!important}
 @media(max-width:830px){#marketSingle .sc-tabs{grid-template-columns:1fr 1fr;gap:7px}#marketSingle .sc-tabs button{padding:9px 11px;gap:0 10px}#marketSingle .sc-stats{grid-template-columns:repeat(3,1fr)}#marketSingle .sc-stats strong{font-size:1.1rem}#marketSingle .sc-stats span{font-size:.82rem}#marketSingle .dash-actions{max-width:100%}#marketSingle .sc-result{padding:10px}#marketSingle .sc-tabs span{font-size:.83rem}}
 @media(max-width:600px){#marketSingle .sc-tabs button{display:grid;grid-template-columns:1fr;align-content:start}}
+#scRecent .v41-bar,#scRecent .v41-toggle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#scRecent .v41-bar{justify-content:space-between;margin:12px 0}
+#scRecent .v41-toggle button{border:1px solid var(--dash-edge);padding:7px 13px;background:#111e2e;color:#bfd1e7;border-radius:8px;font-size:.9rem;font-weight:600}
+#scRecent .v41-toggle button[aria-pressed=true]{border-color:#5aab9f;background:#163239;color:#8ae4d7}
+#v41Windows button{font-size:.85rem!important;padding:5px 10px!important}
+#v41Summary,#v41Source{margin:8px 0}
+#v41Help{margin-top:12px}
+#v41Scope{font-size:.9rem;cursor:pointer}
+#v41Near{vertical-align:middle;accent-color:var(--dash-accent)}
+#v41List{overscroll-behavior:contain}
+#v41List .v41-row{display:grid;grid-template-columns:1fr 1.1fr .9fr 1.6fr;gap:5px 16px;background:#101b29;margin-bottom:8px;padding:14px 16px;border:1px solid var(--dash-edge);border-radius:10px;font-size:.92rem;align-items:start}
+#v41List small{display:block;color:#9db2ca;font-size:.82rem}
+#v41List .table-stock{font-size:1rem}
+#v41List details{grid-column:1/-1}
+#v41List details summary{font-size:.85rem;padding:0}
+#v41List .v41-good{color:#83e2cd}
+@media(max-width:850px){
+ #v41List .v41-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px}
+ #v41List .v41-lacks{grid-column:1/-1}
+ #scRecent .v41-toggle{gap:5px}
+ #scRecent .v41-toggle button,#v41Windows button{padding:6px 8px!important;font-size:.82rem!important}
+ #v41Find{width:100%}
+}

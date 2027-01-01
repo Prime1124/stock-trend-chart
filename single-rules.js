@@ -34,6 +34,65 @@ const singleRules = (() => {
     if (first && !excluded(first,v)) return first;
     return v.startsWith('V5.') && restart?.up ? restart : null;
   }
+  // Next ordinary main-board session, without an ex-rights adjustment.
+  // Iterate exchange ticks so disjoint price bands and strict inequalities survive rounding.
+  function project(close,tp,bbi,i,w,flower,positive,lastCross,spread) {
+    const sum=n=>close.slice(i+1-n,i+1).reduce((s,v)=>s+v,0);
+    const sums=[3,5,6,10,12,20,24].map(n=>sum(n-1));
+    const [s2,s4,s5,s9,s11,s19,s23]=sums;
+    const today=n=>mean(close,i,n), up=n=>today(n)>mean(close,i-1,n);
+    const m5=today(5),m10=today(10),m20=today(20),c=close[i];
+    const missing=[];
+    if(!(m5>m10)) missing.push('MA5 须高于 MA10');
+    if(!(m10>m20)) missing.push('MA10 须高于 MA20');
+    for(const n of [5,10,20]) if(!up(n)) missing.push('MA'+n+' 须上行');
+    if(!(m5-m20>mean(close,i-1,5)-mean(close,i-1,20)+1e-10)) missing.push('MA5 与 MA20 间距须扩大');
+    if(flower) missing.push('须先结束现有开花，再首次开花');
+    if(c<=m5) missing.push('收盘须高于 MA5');
+    if(c>=m5*1.08) missing.push('收盘须低于 MA5 的 108%');
+    if(!up(3)) missing.push('MA3 须上行');
+    if(!positive) missing.push('CCI84 须上穿零轴');
+    else if(i-lastCross>=10) missing.push('CCI84 须重新上穿零轴');
+    if(c<=bbi[i]) missing.push('收盘须高于 BBI');
+    if(bbi[i]<=bbi[i-1]) missing.push('BBI 须上行');
+    if(spread(i)<=spread(i-1)) missing.push('BBI 的 11 日标准差须扩大');
+    const typical=mean(tp,i,83), previous=spread(i);
+    const rounding=x=>Math.round(x*1e10)/1e10;
+    const low=Math.round(c*90+1e-7),high=Math.round(c*110+1e-7);
+    const bands=[];
+    const blocked=flower?'需先结束现有开花':positive && i-lastCross>=9?'CCI 上穿将超期，需先回落再上穿':'';
+    if(!blocked) for(let tick=low;tick<=high;tick++) {
+      const x=tick/100;
+      if(x<w.floor || (high/100+2*x)/3<=typical+1e-10) continue;
+      const a=rounding((x+s4)/5),b=rounding((x+s9)/10),d=rounding((x+s19)/20);
+      if(!(a>b && b>d && a>m5 && b>m10 && d>m20 && a-d>m5-m20+1e-10 &&
+           x>a && x<1.08*a && rounding((x+s2)/3)>today(3))) continue;
+      const mid=(rounding((x+s2)/3)+rounding((x+s5)/6)+rounding((x+s11)/12)+rounding((x+s23)/24))/4;
+      if(!(x>mid && mid>bbi[i])) continue;
+      const series=bbi.slice(i-9,i+1).concat(mid), avg=mean(series,10,11);
+      if(series.reduce((s,y)=>s+(y-avg)**2,0)<=previous) continue;
+      if(bands.length && bands.at(-1)[1]===tick-1) bands.at(-1)[1]=tick;
+      else bands.push([tick,tick]);
+    }
+    return {setup:w.setup,floor:w.floor,interval:w.interval,decay:w.decay,left:10-(i-w.i),
+      missing,typical,blocked,bands:bands.map(([a,b])=>[a/100,b/100]),m5,bb:bbi[i]};
+  }
+  function pendingRow(r) {
+    const w=r.waiting, missing=w.missing.slice();
+    if(!(r.adv>0)) missing.push('20 日均成交额须为正');
+    if(!(r.turn>=0 && r.turn<=20)) missing.push('需确认换手率不超过 20%');
+    if(!Number.isFinite(r.hot) || !Number.isFinite(r.rsrank)) missing.push('缺少有效行业排名');
+    else {
+      if(r.hot>.50) missing.push('行业 5 日强度须进前 50%');
+      if(r.rsrank>1/3) missing.push('个股 5 日涨幅须进行业内前 1/3');
+    }
+    const {date,code,name,c,m10,m20,hot,rsrank,turn,estimated}=r;
+    return {...w,date,code,name,c,m10,m20,hot,rsrank,turn,estimated,missing};
+  }
+  function windowRows(feed,n) {
+    const dates=new Set(feed.dates.slice(-n));
+    return feed.signals.filter(r=>dates.has(r.date));
+  }
   function observe(bars,code,name,industry,start) {
     const close=bars.map(b=>b.c), tp=bars.map(b=>(b.h+b.l+b.c)/3);
     const sma=n=>close.map((_,i)=>mean(close,i,n));
@@ -87,7 +146,9 @@ const singleRules = (() => {
         }
         flower=next;
       }
-      if(i>=19 && d>=start) days.push({code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
+      const waiting=watch && i===bars.length-1 && i-watch.i<10 ?
+        project(close,tp,bbi,i,watch,flower,positive,lastCross,spread):undefined;
+      if(i>=19 && d>=start && !bars[i].st) days.push({waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
         m10:m10[i],m20:m20[i],r5:c/close[i-5]-1,r20:i>=20?c/close[i-20]-1:null,
         ranked:i>=59,technical,turn:bars[i].turn,adv:bars[i].adv});
     }
@@ -119,6 +180,7 @@ const singleRules = (() => {
     rank(valid,'median','hot');
     const pool=[];
     for(const {g,hot} of valid) for(const r of g) {
+      if(r.waiting) r.hot=hot;
       if(!r.technical || !r.isMain || !(r.adv>0 && r.turn>=0 && r.turn<=20) ||
          hot>.50 || r.rsrank>1/3) continue;
       pool.push({...r,...r.technical,br,b3:br-prior,hot});
@@ -163,12 +225,16 @@ const singleRules = (() => {
     const dates=index.map(r=>r.d), last=dates.length-1, t=trend(index);
     const sessions=new Map(dates.map(d=>[d,[]]));
     for(const days of universe.values()) for(const r of days) sessions.get(r.date)?.push(r);
-    const seeds=new Map(),breadth=[];
+    const seeds=new Map(),breadth=[],signals=[];
     let today;
     for(let i=0;i<=last;i++) {
       const date=dates[i];
       today=cross(sessions.get(date),breadth[i-3]);
       breadth.push(today.br);
+      if(last-i<20) for(const row of today.pool) {
+        const {code,name,c,setup,floor,decay,interval,turn,hot,rsrank,estimated}=row;
+        signals.push({date,code,name,c,setup,floor,decay,interval,turn,hot,rsrank,estimated});
+      }
       if(last-i>48 || last-i<6) continue;
       const seed=date<=archive.asof?archive.history.find(r=>r.date===date && !r.restart):today.first;
       if(!seed) continue;
@@ -181,8 +247,13 @@ const singleRules = (() => {
       series.set(code,dates.map(d=>map.get(d)));
     }
     const restarts=restart(series,dates,seeds,t.up);
-    return {...today,date:dates[last],trend:t,restarts,seedCount:seeds.size};
+    const watch=sessions.get(dates[last]).filter(r=>r.waiting).map(pendingRow);
+    const distance=r=>r.bands.length?Math.min(...r.bands.map(([a,b])=>Math.max(a-r.c,r.c-b,0)/r.c)):Infinity;
+    watch.sort((a,b)=>distance(a)-distance(b) || a.missing.length-b.missing.length || a.code.localeCompare(b.code));
+    signals.sort((a,b)=>b.date.localeCompare(a.date) || a.code.localeCompare(b.code));
+    const v41={date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
+    return {...today,v41,date:dates[last],trend:t,restarts,seedCount:seeds.size};
   }
-  return {versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
+  return {windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
 })();
 if (typeof module!=='undefined') module.exports=singleRules;

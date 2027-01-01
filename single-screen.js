@@ -8,7 +8,7 @@ function createSingleScreen(sources) {
   const outcomes={up:'先涨 5%',down:'先跌 5%',none:'未触及',both:'同日双触'};
   const percent=n=>Number.isFinite(n)?(n*100).toFixed(2)+'%':'—';
   const stock=r=>stockButton((r.code[0]==='6'?'1.':'0.')+r.code,r.name||r.code)+' <span class="dash-muted">'+r.code+'</span>';
-  let version=versions[0], archive, pending, controller, snapshot, rows=[], initialized=false;
+  let recent,version=versions[0], archive, pending, controller, snapshot, rows=[], initialized=false;
   const scan=createSingleScan(sources,msg=>{
     by('Status').textContent=msg;
     const nums=msg.match(/(\d+) \/ (\d+)$/);
@@ -18,9 +18,11 @@ function createSingleScreen(sources) {
   function init(){
     root.innerHTML=`
       <div class="dash-heading"><div><h2 id="singleTitle">单仓精选</h2>
-        <p class="dash-muted">沪深主板 · 收盘确认 · 每个版本每天最多一只</p></div>
+        <p class="dash-muted">沪深主板 · 收盘确认 · 交易日 16:30 左右自动更新 V4.1（北京时间）</p></div>
         <div class="dash-actions"><button class="dash-button" id="scLink">复制本版网址</button>
         <button class="dash-button dash-primary" id="scScan">扫描最新收盘</button></div></div>
+      <article id="scRecent" class="dash-card"></article>
+      <h3>进阶版本 · 每版每日最多一只</h3>
       <div class="sc-tabs" role="group" aria-label="策略版本">${versions.map((v,i)=>`<button data-version="${v}"><b>${v}</b><span>${labels[i]}</span></button>`).join('')}</div>
       <article class="dash-card">
         <div class="dash-card-head"><h3 id="scTitle">盘后筛选</h3><span class="dash-muted" id="scTime"></span></div>
@@ -60,6 +62,7 @@ function createSingleScreen(sources) {
         <p>收盘筛选不读取账户持仓。回测空仓才买，次日开盘涨停、停牌、ST 或未高于背离低点或回调低点则放弃。当日触及 −5% 后在下一可卖日开盘处理，第 2 日起允许止盈。开盘越界按开盘，日内双触止损优先，最迟第 10 个交易日收盘退出。跌停、停牌可能延迟退出。单边滑点 0.05%、佣金 0.025%，另计过户费及卖出印花税。</p>
         <p>选股成功率按有效首选中先到 +5% 的比例计算，买入日记下跌风险，第 2 日起计上行，双触不明或到期未达均不计成功。交易胜率仅计算实际模拟平仓净盈利。最大回撤用每日收盘净值，未反映全部盘中风险。历史样本已经多次研究，未来结果可能不同。</p>
       </details></article>`;
+    recent=createSingleRecent(by('Recent'),sources,stock,percent);
     const preset=new URLSearchParams(location.search).get('version');
     if(versions.includes(preset)) version=preset;
     by('Query').oninput=table;by('Filter').onchange=table;by('Export').onclick=download;
@@ -151,7 +154,7 @@ function createSingleScreen(sources) {
     try{
       const value=await scan(archive,task.signal);
       task.signal.throwIfAborted();
-      snapshot=value;result();by('Status').textContent='扫描完成，切换版本即可对照。';
+      snapshot=value;result();recent.scan(value);by('Status').textContent='扫描完成，切换版本即可对照。';
     }catch(e){
       const stopped=task.signal.aborted;
       task.abort();
@@ -162,8 +165,12 @@ function createSingleScreen(sources) {
   }
   async function open(){
     if(!initialized)init();
+    recent.open();
     const active=document.querySelector('.workspace-nav [data-open-view="single"]');
-    if(active) active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.offsetLeft-24;
+    if(active) {
+      const nav=active.parentElement;
+      nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-24;
+    }
     render();
     if(snapshot && snapshot.date<sources.stockClock().slice(0,10)){
       by('Status').textContent='上次扫描日期为 '+snapshot.date+'，请核对交易日或重新扫描。';
@@ -176,11 +183,11 @@ function createSingleScreen(sources) {
       const res=await pending;
       if(!res.ok)throw Error();
       archive=await res.json();render();
-      by('Status').textContent='尚未扫描。下方仅展示历史回测。';
+      by('Status').textContent='进阶版本尚未扫描。下方为历史回测，V4.1 最新信号见上方。';
       by('Scan').textContent='扫描最新收盘';
     }catch{
       by('Status').textContent='策略资料未加载，点击重试。';by('Scan').textContent='重新加载';
     }finally{by('Scan').disabled=false;pending=null;}
   }
-  return {open,leave:()=>controller?.abort()};
+  return {open,leave:()=>{recent?.leave();controller?.abort();}};
 }
