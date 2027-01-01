@@ -99,3 +99,28 @@ test('Published V4.1 feed has aligned sessions, unexpired watches and no seconda
     for(const [a,b] of t.bands) assert(a<=b && a>=t.floor && b<=t.c*1.1+.005001);
   }
 });
+const scoreModel=require('../single-score.js');
+const observed={c:10,typical:10.1,m5:9.99,m10:9.87,m20:10.05,left:5,decay:.5,turn:1,
+  hot:.35,rsrank:.2,floor:9.11,bands:[],code:'600001'};
+test('V4.1 score is a percentile; probability display uses the independent held-out group',()=>{
+  const v=scoreModel.evaluate(observed);
+  assert(Math.abs(v.raw+2.0570252792034394)<1e-10);
+  assert.equal(v.score,95);
+  assert.deepEqual(v.group.slice(0,2),[608,4986]);
+  assert.deepEqual(v.remaining.slice(0,2),[308,15408]);
+  assert.equal(scoreModel.evaluate({...observed,typical:12.1}).score,18);
+  assert.equal(scoreModel.evaluate({...observed,left:2}).score,87);
+  assert.deepEqual(scoreModel.evaluate({...observed,signal:true,y:1}),v);
+  assert.equal(scoreModel.evaluate({...observed,left:0}),null);
+  assert.equal(scoreModel.evaluate({...observed,turn:null}),null);
+  assert.equal(scoreModel.evaluate({...observed,hot:undefined}).noSector,true);
+});
+test('V4.1 sorting preserves original distance order, eligibility and global rank',()=>{
+  const a=[{...observed,code:'600002',left:2},observed];
+  assert.equal(scoreModel.order(a)[0].code,'600001');
+  assert.equal(scoreModel.order(a,'expiry')[0].rating.rank,2);
+  assert.equal(scoreModel.order(a,'distance')[0].code,'600002');
+  assert.equal(a[0].code,'600002');assert(!a[0].rating);
+  const sorted=scoreModel.order(require('../single-v41.json').watch);
+  assert(sorted.every((r,i)=>!r.rating || (r.rating.rank===i+1 && r.rating.score>=1 && r.rating.score<=100)));
+});

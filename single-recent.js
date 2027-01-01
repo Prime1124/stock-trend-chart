@@ -2,9 +2,11 @@
 
 function createSingleRecent(root,{esc,stockClock},stock,percent) {
   const by=id=>root.querySelector('#v41'+id);
-  let feed,waiting=false,span=5,interval,loading=false,live=false;
+  let feed,waiting=new URLSearchParams(location.search).get('pool')==='watch',span=5,interval,loading=false,live=false;
   const price=x=>Number.isFinite(x)?x.toFixed(2):'—';
   const bands=r=>r.bands.map(([a,b])=>a===b?price(a):price(a)+'–'+price(b)).join(' 或 ');
+  const rate=([hits,total])=>percent(hits/total);
+  const sample=([hits,total])=>hits.toLocaleString('zh-CN')+' / '+total.toLocaleString('zh-CN');
   root.innerHTML=`
     <div class="dash-card-head"><h3>V4.1 · 沪深主板</h3><span id="v41Time" class="dash-muted" role="status">正在读取收盘数据…</span></div>
     <div class="v41-bar">
@@ -14,7 +16,21 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       <input id="v41Find" type="search" placeholder="股票名称或代码" aria-label="搜索 V4.1 股票">
     </div>
     <div id="v41Windows" class="v41-toggle" role="group" aria-label="最近交易日">${[5,10,20].map(n=>`<button data-days="${n}" aria-pressed="${span===n}">近 ${n} 日</button>`).join('')}</div>
-    <label id="v41Scope" hidden><input type="checkbox" id="v41Near"> 只看次日有理论触发价的股票</label>
+    <div id="v41Tools" hidden>
+      <div class="v41-bar">
+        <select id="v41Sort" aria-label="观察池排序"><option value="score">触发评分从高到低</option><option value="distance">原排序 · 距触发价最近</option><option value="expiry">剩余天数最少</option></select>
+        <label id="v41Scope"><input type="checkbox" id="v41Near"> 只看次日有理论触发价的股票</label>
+      </div>
+      <details class="v41-study">
+        <summary>首次入池触发率 3.82% · 查看评分分档和回测</summary>
+        <p>2016 年 1 月至 2026 年 11 月，沪深主板有 22,620 次可完整跟踪的入池，其中 864 次在同一次底背离的剩余观察期内正式触发 V4.1。未满 10 根后续日线的 604 次未纳入。首次开花即结束，新的底背离另算一次。</p>
+        <p>评分按训练期观察记录的相对位置分为 1–100 分。分档触发率按 2024 年至 2026 年 11 月的留出样本计算，同一股票连续观察多日会贡献多条记录。分数相同按模型原始值排序。CCI 距离按当日收盘价相对最近 83 日典型价均值估计。</p>
+        <div class="sc-scroll"><table><thead><tr><th>评分</th><th>触发 / 观察日记录</th><th>触发率</th></tr></thead>
+          <tbody>${[3,2,1,0].map(i=>`<tr><td>${['1–40','41–70','71–90','91–100'][i]}</td><td>${sample(v41Score.bands[i])}</td><td>${rate(v41Score.bands[i])}</td></tr>`).join('')}</tbody></table></div>
+        <p>2016–2021 年训练带正则化的逻辑回归，2022–2023 年验证。2024 年起有 646 天可作全池同日对比，评分第一名触发 124 次（19.20%），原排序第一名 113 次（17.49%）。按同一底背离去重后分别为 18.73% 和 18.96%。两种排序的差异尚不稳定。</p>
+        <p>仅使用当日及此前数据。行业采用当时已公布的分类，部分年份缺少更新。↑ 和 ↓ 表示相对训练均值对评分的正、负贡献。评分只改变观察顺序，不改变 V4.1 条件。</p>
+      </details>
+    </div>
     <p id="v41Summary" class="dash-muted"></p>
     <div id="v41List" class="sc-scroll"></div>
     <details id="v41Help"><summary>如何理解触发价和剩余天数</summary>
@@ -28,13 +44,19 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       换手 ${price(r.turn)}%　行业排名 ${percent(r.hot)}（前 50%）　个股行业内排名 ${percent(r.rsrank)}（前 1/3）${r.estimated?'　含估算数据':''}`;
   }
   function watchCard(r) {
-    const band=bands(r);
+    const band=bands(r), s=r.rating;
     return `<div class="v41-row">
+      <div class="v41-rating">
+        ${s?`<span>全池第 ${s.rank} 名</span><strong>${s.score} 分</strong><span>${s.band} 分档历史触发率 <b>${rate(s.group)}</b></span>
+        ${s.noSector?'<span class="sc-warn">行业排名缺失，按中性估分</span>':''}`:'数据不全，暂不评分'}
+      </div>
       <div class="v41-stock">${stock(r)}<small>收盘 ${price(r.c)} 元</small></div>
       <div><small>次日预计触发价 · 收盘</small><b class="${band?'v41-good':''}">${band?band+' 元':'暂无可行价'}</b></div>
       <div><small>剩余观察</small><b class="${r.left<=2?'sc-warn':''}">${r.left} 个交易日</b></div>
       <div class="v41-lacks"><small>本次收盘还差</small>${esc(r.missing.join('、')||'等待首次开花确认')}</div>
-      <details><summary>查看确认条件</summary><p>${info(r)}<br>MA5 / 10 / 20　${[r.m5,r.m10,r.m20].map(x=>x.toFixed(3)).join(' / ')}　BBI ${r.bb.toFixed(3)}<br>
+      <details><summary>查看评分依据与确认条件</summary>
+        ${s?`<p>主要评分因素　${s.drivers}<br>同分档触发 ${sample(s.group)}（留出期）。全期剩余 ${r.left} 天时触发 ${sample(s.remaining)}，占 ${rate(s.remaining)}。两项统计口径不同，不能相乘。</p>`:''}
+        <p>${info(r)}<br>MA5 / 10 / 20　${[r.m5,r.m10,r.m20].map(x=>x.toFixed(3)).join(' / ')}　BBI ${r.bb.toFixed(3)}<br>
         ${r.blocked?esc(r.blocked)+'。':!band?'按当前涨跌幅与技术条件，下一交易日无可行收盘价。':''}
         次日（最高价 + 最低价 + 收盘价）÷ 3 须高于约 ${r.typical.toFixed(4)} 元，且近 10 日有 CCI84 上穿零轴。
         日内低点须守住背离低点，收盘再核对换手、成交额和两项排名。</p></details></div>`;
@@ -48,7 +70,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       <details><summary>查看入选依据</summary><p>${info(r)}<br>首次三线开花，收盘位于 MA5 至 1.08 倍 MA5 之间，MA3 上行。CCI84 为正且近 10 日上穿零轴。收盘高于上行 BBI，带宽扩大，20 日均成交额为正。</p></details></div>`;
   }
   function render() {
-    by('Windows').hidden=waiting;by('Scope').hidden=!waiting;
+    by('Windows').hidden=waiting;by('Tools').hidden=!waiting;
     by('Recent').setAttribute('aria-pressed',String(!waiting));by('Watch').setAttribute('aria-pressed',String(waiting));
     if(!feed)return;
     for(const btn of root.querySelectorAll('[data-days]')){
@@ -58,11 +80,11 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     }
     by('Watch').textContent='底背离待确认 · '+feed.watch.length;
     const q=by('Find').value.trim().toUpperCase();
-    const rows=(waiting?feed.watch:singleRules.windowRows(feed,span)).filter(r=>
+    const rows=(waiting?v41Score.order(feed.watch,by('Sort').value):singleRules.windowRows(feed,span)).filter(r=>
       (r.code+r.name).toUpperCase().includes(q) && (!waiting || !by('Near').checked || r.bands.length));
     const count=feed.watch.filter(r=>r.bands.length).length;
     by('Summary').textContent=waiting?
-      '共 '+feed.watch.length+' 只在观察，'+count+' 只次日有理论价格区间。按距区间的幅度排序，仍需收盘确认。显示 '+rows.length+' 只。':
+      '共 '+feed.watch.length+' 只在观察，'+count+' 只次日有理论价格区间。评分仅表排序，100 分也不保证触发。仅统计信号触发，不预测盈亏。显示 '+rows.length+' 只。':
       feed.dates.at(-span)+' 至 '+feed.date+' · '+span+' 个交易日 · '+rows.length+' 次信号。列出全部 V4.1 入选股，不限每日一只。';
     by('List').innerHTML=rows.length?rows.map(waiting?watchCard:signalCard).join(''):
       '<p class="sc-result">'+(q?'没有匹配的股票。':waiting?'暂无符合条件的观察股。':'本时段未出现 V4.1 信号。')+'</p>';
@@ -94,7 +116,8 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
   }
   by('Recent').onclick=()=>{waiting=false;render();};
   by('Watch').onclick=()=>{waiting=true;render();};
-  by('Find').oninput=render;by('Near').onchange=render;
+  by('Find').oninput=render;by('Near').onchange=render;by('Sort').onchange=render;
+  render();
   for(const btn of root.querySelectorAll('[data-days]')) btn.onclick=()=>{span=+btn.dataset.days;render();};
   function leave(){
     clearInterval(interval);

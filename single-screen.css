@@ -56,3 +56,9 @@
  #scRecent .v41-toggle button,#v41Windows button{padding:6px 8px!important;font-size:.82rem!important}
  #v41Find{width:100%}
 }
+#v41Tools .v41-study{padding:7px 12px;border-radius:8px;background:#122533}
+#v41Tools .v41-study summary{font-size:.9rem}
+#v41List .v41-rating{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;color:#bdcfe1;font-size:.85rem;border-bottom:1px solid var(--dash-edge);padding-bottom:7px;margin-bottom:5px}
+#v41List .v41-rating strong{color:#83e2cd;font-size:1.05rem}
+#v41List .v41-rating b{color:#e4eef9}
+@media(max-width:600px){#v41List .v41-rating{gap:3px 9px}#v41Tools .v41-study{padding:6px 8px}#v41Tools .v41-study :is(td,th){padding:7px 5px;font-size:.8rem}}
