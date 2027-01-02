@@ -18,7 +18,7 @@ function createSingleScreen(sources) {
   function init(){
     root.innerHTML=`
       <div class="dash-heading"><div><h2 id="singleTitle">单仓精选</h2>
-        <p class="dash-muted">沪深主板 · 收盘确认 · 交易日 16:30 左右自动更新 V4.1（北京时间）</p></div>
+        <p class="dash-muted">沪深主板 · 收盘确认 · 交易日 16:30 左右自动更新 V4.1 和 V6.1（北京时间）</p></div>
         <div class="dash-actions"><button class="dash-button" id="scLink">复制本版网址</button>
         <button class="dash-button dash-primary" id="scScan">扫描最新收盘</button></div></div>
       <article id="scRecent" class="dash-card"></article>

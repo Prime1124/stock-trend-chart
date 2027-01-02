@@ -35,7 +35,7 @@ function add(){
       estimated:!!+est || d==='2026-12-29' || d==='2026-12-30'});
   }
   add();
-  const feed=rules.evaluate(universe,index.slice(-75),archive).v41;
+  const feed=rules.evaluate(universe,index.slice(-75),archive,prior?.date<date?prior:null).v41;
   if(feed.groups<40 || feed.board<2800 || (prior && feed.board<.95*prior.board)) throw Error('行情覆盖不足');
   // Preserve as-of rankings through subsequent ex-dates and changes in ST status.
   const previous=new Map((prior?.warnings||[]).map(w=>[w.date,w]));
@@ -46,6 +46,7 @@ function add(){
     feed.signals=feed.signals.filter(r=>r.date>prior.date).concat(prior.signals.filter(r=>feed.dates.includes(r.date)));
   }
   rules.filter.retain(feed,prior);
+  rules.v61.attachCharts(feed,universe);
   const latest=updates.at(-1);
   feed.note='行业分类截至 '+archive.industryDate+'。'+
     (feed.dates[0]<='2026-12-31'?'2026-12-29 至 31 日用月末 ST 名单，29、30 日换手按成交量推算。':'')+

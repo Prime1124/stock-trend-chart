@@ -2,6 +2,7 @@
 
 function createSingleRecent(root,{esc,stockClock},stock,percent) {
   const by=id=>root.querySelector('#v41'+id);
+  let v61=new URLSearchParams(location.search).get('pool')==='v61';
   let custom=new URLSearchParams(location.search).get('pool')==='filter';
   let early=new URLSearchParams(location.search).get('pool')==='early';
   let feed,waiting=new URLSearchParams(location.search).get('pool')==='watch',span=5,interval,loading=false,live=false;
@@ -10,15 +11,17 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
   const rate=([hits,total])=>percent(hits/total);
   const sample=([hits,total])=>hits.toLocaleString('zh-CN')+' / '+total.toLocaleString('zh-CN');
   root.innerHTML=`
-    <div class="dash-card-head"><h3>V4.1 · 沪深主板</h3><span id="v41Time" class="dash-muted" role="status">正在读取收盘数据…</span></div>
+    <div class="dash-card-head"><h3>V4.1 / V6.1 · 沪深主板</h3><span id="v41Time" class="dash-muted" role="status">正在读取收盘数据…</span></div>
     <div class="v41-bar">
-      <div class="v41-toggle" role="group" aria-label="V4.1 信号状态">
+      <div class="v41-toggle" role="group" aria-label="信号状态">
         <button id="v41Recent" aria-pressed="true">最新信号</button><button id="v41Watch" aria-pressed="false">底背离待确认</button>
         <button id="v41Early" aria-pressed="false">底背离提前预警</button>
+        <button id="v41V61" aria-pressed="false">V6.1 提前选股</button>
         <button id="v41Filter" aria-pressed="false">条件选股</button>
       </div>
-      <input id="v41Find" type="search" placeholder="股票名称或代码" aria-label="搜索 V4.1 股票">
+      <input id="v41Find" type="search" placeholder="股票名称或代码" aria-label="搜索股票">
     </div>
+    <div id="v41V61Tools" hidden></div>
     <div id="v41Criteria" hidden></div>
     <div id="v41Ahead" hidden></div>
     <div id="v41Windows" class="v41-toggle" role="group" aria-label="最近交易日">${[5,10,20].map(n=>`<button data-days="${n}" aria-pressed="${span===n}">近 ${n} 日</button>`).join('')}</div>
@@ -45,6 +48,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       <p>实际高低价会改变 CCI，最低价不能跌破背离低点。换手率、成交额、行业与个股排名也要在当日收盘复核。价格区间仅供观察，触及不代表信号成立。</p>
     </details>
     <div id="v41Source" class="dash-muted"></div>`;
+  const panel61=createV61Panel(by,{stock,esc,price});
   const filterPanel=createConditionPanel(by,{stock,esc});
   const ahead=createWarningPanel(by,{esc,stock,price,percent});
   function info(r) {
@@ -70,19 +74,23 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
         日内低点须守住背离低点，收盘再核对换手、成交额和两项排名。</p></details></div>`;
   }
   function signalCard(r) {
+    const chart=feed.v61?.latest?.[r.code];
     return `<div class="v41-row">
       <div class="v41-stock">${stock(r)}<small>信号日收盘 ${price(r.c)} 元</small></div>
       <div><small>信号日</small><b class="v41-good">${esc(r.date)}</b></div>
       <div><small>底背离确认</small><b>${esc(r.setup)}</b></div>
       <div class="v41-lacks"><small>行业排名 / 行业内排名</small>${percent(r.hot)} / ${percent(r.rsrank)}</div>
+      ${chart?'<div class="v61-inline"><small>最近 20 根均线走势 · 截至 '+esc(chart.dates.at(-1))+' · 涨跌对比前一日</small>'+panel61.trends(chart)+'</div>':''}
       <details><summary>查看入选依据</summary><p>${info(r)}<br>首次三线开花，收盘位于 MA5 至 1.08 倍 MA5 之间，MA3 上行。CCI84 为正且近 10 日上穿零轴。收盘高于上行 BBI，带宽扩大，20 日均成交额为正。</p></details></div>`;
   }
   function render() {
+    by('V61Tools').hidden=!v61;
+    by('V61').setAttribute('aria-pressed',String(v61));
     by('Criteria').hidden=!custom;
     by('Filter').setAttribute('aria-pressed',String(custom));
-    by('Windows').hidden=waiting||early||custom;by('Ahead').hidden=!early;
-    by('Help').hidden=early||custom;by('Early').setAttribute('aria-pressed',String(early));by('Tools').hidden=!waiting;
-    by('Recent').setAttribute('aria-pressed',String(!waiting&&!early&&!custom));by('Watch').setAttribute('aria-pressed',String(waiting));
+    by('Windows').hidden=waiting||early||custom||v61;by('Ahead').hidden=!early;
+    by('Help').hidden=early||custom||v61;by('Early').setAttribute('aria-pressed',String(early));by('Tools').hidden=!waiting;
+    by('Recent').setAttribute('aria-pressed',String(!waiting&&!early&&!custom&&!v61));by('Watch').setAttribute('aria-pressed',String(waiting));
     if(!feed)return;
     for(const btn of root.querySelectorAll('[data-days]')){
       const n=+btn.dataset.days;
@@ -90,6 +98,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
       btn.textContent='近 '+n+' 日 · '+singleRules.windowRows(feed,n).length;
     }
     by('Watch').textContent='底背离待确认 · '+feed.watch.length;
+    if(v61){panel61.render(feed);return;}
     if(custom){filterPanel.render(feed);return;}
     if(early){ahead.render(feed);return;}
     const q=by('Find').value.trim().toUpperCase();
@@ -128,9 +137,9 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     finally{loading=false;}
   }
   function switchMode(mode){
-    custom=mode==='Filter';early=mode==='Early';waiting=mode==='Watch';by('Find').value='';render();
+    v61=mode==='V61';custom=mode==='Filter';early=mode==='Early';waiting=mode==='Watch';by('Find').value='';render();
   }
-  for(const id of ['Recent','Watch','Early','Filter'])by(id).onclick=()=>switchMode(id);
+  for(const id of ['Recent','Watch','Early','Filter','V61'])by(id).onclick=()=>switchMode(id);
   by('Find').oninput=render;by('Near').onchange=render;by('Sort').onchange=render;
   render();
   for(const btn of root.querySelectorAll('[data-days]')) btn.onclick=()=>{span=+btn.dataset.days;render();};
@@ -139,7 +148,7 @@ function createSingleRecent(root,{esc,stockClock},stock,percent) {
     document.removeEventListener('visibilitychange',refresh);
   }
   return {
-    query(){return custom?filterPanel.query():early?ahead.query():waiting?'&pool=watch':'';},
+    query(){return v61?panel61.query():custom?filterPanel.query():early?ahead.query():waiting?'&pool=watch':'';},
     open(){leave();refresh();interval=setInterval(refresh,600000);document.addEventListener('visibilitychange',refresh);},
     leave,
     scan(value){

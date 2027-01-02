@@ -196,3 +196,55 @@ test('V4.1 closing update keeps historical masks, including absences and zero co
   r.filter.retain(feed,prior);
   assert.deepEqual(feed.filters,filters('000000010004'));
 });
+
+test('V6.1 next close is the first cent satisfying six strict comparisons',()=>{
+  const closes=Array(20).fill(10);
+  assert.equal(r.v61.flowerPrice(closes,19),10.01);
+  for(let i=0;i<75;i++){
+    closes.push(10+Math.round(Math.sin(i/4)*40)/100);
+    const t=r.v61.flowerPrice(closes,closes.length-1);
+    const sum=(z,n)=>z.slice(-n).reduce((a,b)=>a+b,0)/n;
+    const [a,b,c]=[5,10,20].map(n=>sum(closes,n));
+    const ok=x=>{
+      const [u,v,w]=[5,10,20].map(n=>sum([...closes,x],n));
+      return u>v+1e-10 && v>w+1e-10 && u>a+1e-10 && v>b+1e-10 && w>c+1e-10 && u-w>a-c+1e-10;
+    };
+    assert.ok(ok(t) && !ok(t-.01));
+  }
+});
+test('V6.1 selects each version independently and keeps earlier published dates',()=>{
+  const dates=['01','02','03','04','05','06'];
+  const sessions=new Map(dates.map((date,i)=>[date,[{...row,date,c:10,bits:0xfc01,
+    candidate:{trigger:[9.9,10.4,10.2,10,9.8,9.9][i],setup:i===5?'06':'01',missing:i===2?[0,1]:[1],left:9-i},
+    hot:i===0?.6:.2}]]));
+  const f=prior=>r.v61.select(dates,sessions,prior).map(t=>t.date+t.tags);
+  assert.deepEqual(f(),['06ABC','04C','03B','02A']);
+  const hits=r.v61.select(dates.slice(0,3),sessions);
+  sessions.get('02')[0].candidate.trigger=9.8;
+  assert.deepEqual(f({date:'03',v61:{hits}}),['06ABC','04C','03B','02A']);
+  assert.equal(r.v61.versions(4,0),'BC');
+  assert.equal(r.v61.versions(5,2.001),'A');
+});
+test('MA trends end at the requested close and retain missing history',()=>{
+  const c=Array.from({length:150},(_,i)=>i+1),bars=c.map(d=>({d}));
+  const q=r.v61.maChart(bars,c,139);
+  assert.equal(q.dates.length,20);
+  assert.equal(q.dates.at(-1),140);
+  assert.deepEqual(q.series.map(a=>a.at(-1)),[139,125.5,98.5,80.5]);
+  assert.ok(r.v61.maChart(bars,c,90).series[3].every(x=>x===null));
+});
+test('V6.1 snapshots have dated MA histories, signed distances and unique first entries',()=>{
+  const feed=require('../single-v41.json'), seen=new Set();
+  for(const x of feed.v61.hits){
+    assert.ok(feed.dates.includes(x.date));
+    assert.equal(x.chart.dates.at(-1),x.date);
+    assert.ok(x.chart.series.length===4 && x.chart.series.every(line=>line.length===20));
+    assert.ok(Math.abs(x.distance-100*(x.trigger/x.c-1))<1e-7);
+    assert.ok(x.left>0 && x.left<=10);
+    for(const tag of x.tags){
+      assert.ok(r.v61.versions(6-x.missing.length,x.distance).includes(tag));
+      const id=x.code+x.setup+tag;
+      assert.ok(!seen.has(id));seen.add(id);
+    }
+  }
+});

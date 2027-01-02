@@ -170,6 +170,74 @@ const singleRules = (() => {
     const dates=new Set(feed.dates.slice(-n));
     return feed.signals.filter(r=>dates.has(r.date));
   }
+  // Each inequality gives a strict lower bound on the next close.
+  // Recheck the boundary in whole cents with the same precision as observe().
+  function flowerPrice(close,i){
+    const sum=n=>close.slice(i-n+1,i+1).reduce((s,v)=>s+v,0);
+    const s4=sum(4),s9=sum(9),s19=sum(19),a=close[i-4],b=close[i-9],c=close[i-19];
+    const bound=Math.max(s9-2*s4,s19-2*s9,a,b,c,(4*a-c)/3);
+    if(!Number.isFinite(bound))return null;
+    const avg=n=>mean(close,i,n),p=avg(5),q=avg(10),r=avg(20);
+    const round=x=>Math.round(x*1e10)/1e10;
+    function passes(tick){
+      const x=tick/100, u=round((s4+x)/5),v=round((s9+x)/10),w=round((s19+x)/20);
+      return u>v && v>w && u>p && v>q && w>r && u-w>p-r+1e-10;
+    }
+    const tick=Math.floor(bound*100);
+    for(let t=tick;t<=tick+2;t++)if(passes(t))return t/100;
+    return null;
+  }
+  function maChart(bars,close,i){
+    const dates=bars.slice(i-19,i+1).map(b=>b.d);
+    const series=[3,30,84,120].map(n=>dates.map((_,j)=>{
+      const v=mean(close,i-19+j,n);
+      return Number.isFinite(v)?v:null;
+    }));
+    return {dates,series};
+  }
+  function versions61(count,distance){
+    return (count===5?'A':'')+(distance<=2?'B':'')+(distance<=0?'C':'');
+  }
+  // Preserve each version's first qualifying date even when a different version
+  // selects the same setup later. Evaluate the warm-up days before trimming.
+  function select61(dates,sessions,prior){
+    const display=dates.slice(-20),hits=[],seen=new Set();
+    function add(row){
+      const tags=Array.from(row.tags).filter(t=>{
+        const key=row.code+'|'+row.setup+'|'+t;
+        if(seen.has(key))return false;
+        seen.add(key);
+        return true;
+      }).join('');
+      if(tags && row.date>=display[0])hits.push({...row,tags});
+    }
+    if(prior?.v61)for(const row of prior.v61.hits)add(row);
+    // Retain V4.1 bits 0 and 10–19. The six flower checks and MA5 price
+    // restrictions (bits 1–9) are deliberately not entry requirements.
+    const required=all & ~0x3fe;
+    for(const date of dates){
+      if(prior?.v61 && date<=prior.date && (!prior.dates || date>=prior.dates[0]))continue;
+      for(const r of sessions.get(date)){
+        if(!r.candidate || (completeMask(r)&required)!==required)continue;
+        const {code,name,c,estimated,chart}=r;
+        const {trigger,left,missing}=r.candidate;
+        const distance=+((trigger/c-1)*100).toFixed(8);
+        const tags=versions61(6-missing.length,distance);
+        if(tags)add({date,code,name,c,estimated,chart,setup:r.candidate.setup,trigger,left,missing,distance,tags});
+      }
+    }
+    return hits.sort((a,b)=>b.date.localeCompare(a.date)||a.distance-b.distance||a.code.localeCompare(b.code));
+  }
+  function attachCharts(feed,universe){
+    const latest={};
+    for(const {code} of [...feed.v61.hits,...feed.signals]){
+      const r=universe.get(code)?.at(-1);
+      if(r?.chart)latest[code]=r.chart;
+    }
+    feed.v61.latest=latest;
+  }
+  const v61={flowerPrice,maChart,versions:versions61,select:select61,attachCharts};
+
   function observe(bars,code,name,industry,start,onMacd) {
     const close=bars.map(b=>b.c), tp=bars.map(b=>(b.h+b.l+b.c)/3);
     const sma=n=>close.map((_,i)=>mean(close,i,n));
@@ -182,10 +250,11 @@ const singleRules = (() => {
       return sum;
     }
     const isMain=main(code), days=[], last={};
+    let seenWatch;
     let fast=close[0],slow=fast,dea=0,wave=null,watch=null,flower=false,lastCross=-100,positive=false;
     for(let i=0;i<bars.length;i++) {
       const {d,o,c,h,l}=bars[i];
-      let technical,early,bits;
+      let technical,early,bits,candidate;
       if(isMain) {
         fast+=(c-fast)*2/13; slow+=(c-slow)*2/27;
         const dif=fast-slow;
@@ -238,6 +307,13 @@ const singleRules = (() => {
             c>m5[i],c<1.08*m5[i],m3[i]>m3[i-1],positive,i-lastCross<10,
             c>bbi[i],bbi[i]>bbi[i-1],i>=34 && spread(i)>spread(i-1)]);
         }
+        if(watch && next)seenWatch=watch;
+        if(watch && watch!==seenWatch && i-watch.i<10 && (bits&0xfc00)===0xfc00){
+          const missing=[];
+          for(let j=0;j<6;j++)if(!(bits&(1<<(j+2))))missing.push(j);
+          const trigger=flowerPrice(close,i);
+          if(trigger!=null)candidate={setup:watch.setup,left:10-(i-watch.i),missing,trigger};
+        }
         if(watch && next && !flower) {
           if(d>=start && c>m5[i] && c<1.08*m5[i] && m3[i]>m3[i-1] && positive && i-lastCross<10 &&
               c>bbi[i] && bbi[i]>bbi[i-1] && spread(i)>spread(i-1)) {
@@ -249,7 +325,9 @@ const singleRules = (() => {
       }
       const waiting=watch && i===bars.length-1 && i-watch.i<10 ?
         project(close,tp,bbi,i,watch,flower,positive,lastCross,spread):undefined;
-      if(i>=19 && d>=start && !bars[i].st) days.push({bits,early,waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
+      if(i>=19 && d>=start && !bars[i].st) days.push({bits,early,waiting,candidate,
+        chart:isMain && (candidate || i===bars.length-1)?maChart(bars,close,i):undefined,
+        estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
         m10:m10[i],m20:m20[i],r5:c/close[i-5]-1,r20:i>=20?c/close[i-20]-1:null,
         ranked:i>=59,technical,turn:bars[i].turn,adv:bars[i].adv});
     }
@@ -322,7 +400,7 @@ const singleRules = (() => {
     }
     return picks.sort((a,b)=>a.rs-b.rs || b.adv-a.adv || a.code.localeCompare(b.code));
   }
-  function evaluate(universe,index,archive) {
+  function evaluate(universe,index,archive,prior) {
     const dates=index.map(r=>r.d), last=dates.length-1, t=trend(index);
     const sessions=new Map(dates.map(d=>[d,[]]));
     for(const days of universe.values()) for(const r of days) sessions.get(r.date)?.push(r);
@@ -355,8 +433,10 @@ const singleRules = (() => {
     const warnings=dates.slice(-5).map(date=>({date,rows:sessions.get(date).filter(r=>r.early)
       .map(({early,code,name,c,hot,rsrank})=>({...early,code,name,c,hot,rsrank}))}));
     const v41={filters:packFilters(dates.slice(-20),sessions),warnings,date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
+    v41.v61={hits:select61(dates,sessions,prior)};
+    attachCharts(v41,universe);
     return {...today,v41,date:dates[last],trend:t,restarts,seedCount:seeds.size};
   }
-  return {filter,windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
+  return {v61,filter,windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
 })();
 if (typeof module!=='undefined') module.exports=singleRules;
