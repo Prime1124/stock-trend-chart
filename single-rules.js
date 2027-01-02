@@ -10,6 +10,83 @@ const singleRules = (() => {
     for(let j=i-n+1;j<=i;j++) s+=a[j];
     return Math.round(s/n*1e10)/1e10;
   }
+  // The order is part of version 1 of the daily selection data. Each bit is
+  // evaluated at this close, before a first flower consumes the watch.
+  const conditions=[
+    ['底背离','底背离在有效期内','水下底背离确认当日至随后第 10 根日线，尚未破低、被替代或在此前首次开花。'],
+    ['底背离','昨日未三线开花','前一根日线未同时满足下方六项均线条件。配合六项全选，即要求今天首次开花。'],
+    ['均线结构','MA5 ＞ MA10'],['均线结构','MA10 ＞ MA20'],['均线结构','MA5 上行'],
+    ['均线结构','MA10 上行'],['均线结构','MA20 上行'],['均线结构','MA5 − MA20 扩大'],
+    ['收盘位置','收盘 ＞ MA5'],['收盘位置','收盘 ＜ 1.08 × MA5'],['收盘位置','MA3 上行'],
+    ['CCI84','CCI84 ＞ 0'],['CCI84','近 10 日上穿过零轴','含当天，按 10 根有效日线计算。'],
+    ['BBIBOLL','收盘 ＞ BBI'],['BBIBOLL','BBI 上行'],['BBIBOLL','带宽扩大','BBI 中轨的 11 日标准差大于昨日。'],
+    ['量能与强度','换手率 ≤ 20%'],['量能与强度','20 日均成交额 ＞ 0'],
+    ['量能与强度','行业排名前 50%','按行业近 5 日涨幅中位数排名，至少 10 只有效样本。'],
+    ['量能与强度','个股行业内前 1/3','按近 5 日涨幅排名，至少 10 只有效样本。']
+  ];
+  const all=(1<<conditions.length)-1;
+  const flags=checks=>checks.reduce((m,pass,i)=>pass?m|(1<<i):m,0);
+  function completeMask(r) {
+    return r.bits | (flags([Number.isFinite(r.turn) && r.turn>=0 && r.turn<=20,r.adv>0,
+      Number.isFinite(r.hot) && r.hot<=.5,Number.isFinite(r.rsrank) && r.rsrank<=1/3])<<16);
+  }
+  // Four base-36 characters per session. Zero is reserved for a missing row,
+  // including suspensions and ST days. No historical OHLC data is published.
+  function packFilters(dates,sessions,project=completeMask) {
+    const stocks=new Map();
+    for(const date of dates) for(const r of sessions.get(date)) {
+      if(!main(r.code))continue;
+      if(!stocks.has(r.code))stocks.set(r.code,{name:r.name,byDate:new Map()});
+      stocks.get(r.code).byDate.set(date,project(r));
+    }
+    const rows=[];
+    for(const [code,s] of stocks){
+      const values=dates.map(d=>((s.byDate.get(d)??-1)+1).toString(36).padStart(4,'0')).join('');
+      rows.push([code,s.name||code,values]);
+    }
+    rows.sort((a,b)=>a[0].localeCompare(b[0]));
+    return {version:1,rows};
+  }
+  function unpackFilters(feed) {
+    const f=feed.filters;
+    if(f?.version!==1 || !Array.isArray(f.rows))throw Error('条件数据版本不可用');
+    const days=feed.dates.map(()=>[]);
+    for(const [code,name,values] of f.rows) {
+      if(!main(code) || values.length!==days.length*4 || !/^[a-z0-9]+$/.test(values))throw Error('筛选数据不完整');
+      for(let i=0;i<days.length;i++) {
+        const mask=parseInt(values.slice(i*4,i*4+4),36)-1;
+        if(mask>all)throw Error('条件编码不匹配');
+        if(mask>=0)days[i].push({date:feed.dates[i],code,name,mask});
+      }
+    }
+    return days;
+  }
+  function selectFilters(days,chosen,query='') {
+    const word=query.trim().toUpperCase(), rows=[];
+    for(let i=days.length-1;i>=0;i--)for(const r of days[i]){
+      if((r.mask&chosen)===chosen && (!word || (r.code+r.name).toUpperCase().includes(word)))rows.push(r);
+    }
+    return rows;
+  }
+  function verifyFilters(feed) {
+    const ids=rows=>rows.map(r=>r.date+'-'+r.code).sort().join('|');
+    const days=unpackFilters(feed);
+    if(ids(selectFilters(days,all))!==ids(feed.signals)) throw Error('全选与正式信号不一致');
+    return days;
+  }
+  function retainFilters(feed,prior) {
+    if(prior?.filters?.version===1 && prior.date<feed.date) {
+      const old=unpackFilters(prior),fresh=unpackFilters(feed);
+      const sessions=new Map(feed.dates.map((date,i)=>{
+        const j=prior.dates.indexOf(date);
+        return [date,j<0?fresh[i]:old[j]];
+      }));
+      feed.filters=packFilters(feed.dates,sessions,r=>r.mask);
+    }
+    const days=verifyFilters(feed);
+    if(days.at(-1).length!==feed.board) throw Error('主板条件覆盖不完整');
+  }
+  const filter={conditions,all,select:selectFilters,verify:verifyFilters,retain:retainFilters};
   function trend(index) {
     const c=index.map(t=>t.c), i=c.length-1, ma=mean(c,i,60), prior=mean(c,i-5,60);
     if (!Number.isFinite(prior) || !Number.isFinite(ma)) throw Error('上证指数不足 65 日');
@@ -108,7 +185,7 @@ const singleRules = (() => {
     let fast=close[0],slow=fast,dea=0,wave=null,watch=null,flower=false,lastCross=-100,positive=false;
     for(let i=0;i<bars.length;i++) {
       const {d,o,c,h,l}=bars[i];
-      let technical,early;
+      let technical,early,bits;
       if(isMain) {
         fast+=(c-fast)*2/13; slow+=(c-slow)*2/27;
         const dif=fast-slow;
@@ -154,6 +231,13 @@ const singleRules = (() => {
         if(pos && !positive && i>=84) lastCross=i;
         positive=pos;
         if(watch && (i-watch.i>10 || l<watch.floor)) watch=null;
+        if(i>=19 && d>=start && !bars[i].st) {
+          bits=flags([!!watch,i>=20 && !flower,
+            m5[i]>m10[i],m10[i]>m20[i],m5[i]>m5[i-1],m10[i]>m10[i-1],m20[i]>m20[i-1],
+            m5[i]-m20[i]>m5[i-1]-m20[i-1]+1e-10,
+            c>m5[i],c<1.08*m5[i],m3[i]>m3[i-1],positive,i-lastCross<10,
+            c>bbi[i],bbi[i]>bbi[i-1],i>=34 && spread(i)>spread(i-1)]);
+        }
         if(watch && next && !flower) {
           if(d>=start && c>m5[i] && c<1.08*m5[i] && m3[i]>m3[i-1] && positive && i-lastCross<10 &&
               c>bbi[i] && bbi[i]>bbi[i-1] && spread(i)>spread(i-1)) {
@@ -165,7 +249,7 @@ const singleRules = (() => {
       }
       const waiting=watch && i===bars.length-1 && i-watch.i<10 ?
         project(close,tp,bbi,i,watch,flower,positive,lastCross,spread):undefined;
-      if(i>=19 && d>=start && !bars[i].st) days.push({early,waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
+      if(i>=19 && d>=start && !bars[i].st) days.push({bits,early,waiting,estimated:bars[i].estimated,code,name,industry,isMain,date:d,c,l,h,above:c>m20[i],
         m10:m10[i],m20:m20[i],r5:c/close[i-5]-1,r20:i>=20?c/close[i-20]-1:null,
         ranked:i>=59,technical,turn:bars[i].turn,adv:bars[i].adv});
     }
@@ -197,7 +281,7 @@ const singleRules = (() => {
     rank(valid,'median','hot');
     const pool=[];
     for(const {g,hot} of valid) for(const r of g) {
-      if(r.waiting || r.early) r.hot=hot;
+      r.hot=hot;
       if(!r.technical || !r.isMain || !(r.adv>0 && r.turn>=0 && r.turn<=20) ||
          hot>.50 || r.rsrank>1/3) continue;
       pool.push({...r,...r.technical,br,b3:br-prior,hot});
@@ -270,9 +354,9 @@ const singleRules = (() => {
     signals.sort((a,b)=>b.date.localeCompare(a.date) || a.code.localeCompare(b.code));
     const warnings=dates.slice(-5).map(date=>({date,rows:sessions.get(date).filter(r=>r.early)
       .map(({early,code,name,c,hot,rsrank})=>({...early,code,name,c,hot,rsrank}))}));
-    const v41={warnings,date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
+    const v41={filters:packFilters(dates.slice(-20),sessions),warnings,date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
     return {...today,v41,date:dates[last],trend:t,restarts,seedCount:seeds.size};
   }
-  return {windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
+  return {filter,windowRows,versions,main,pick,excluded,decide,trend,observe,cross,restart,evaluate};
 })();
 if (typeof module!=='undefined') module.exports=singleRules;

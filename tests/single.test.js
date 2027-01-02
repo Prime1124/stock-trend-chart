@@ -172,3 +172,27 @@ test('Five daily early-warning cross-sections remain separate from confirmed sig
     assert(early.order(rows).every((t,i)=>t.hit.rank===i+1 && Number.isFinite(t.hit.raw) && Number.isFinite(t.red.raw)));
   }
 });
+
+test('V4.1 full set equals formal signals across every supported window',()=>{
+  const feed=require('../single-v41.json'), f=r.filter, days=f.verify(feed);
+  assert.equal(days.at(-1).length,feed.board);
+  const ids=rows=>rows.map(s=>s.date+'-'+s.code).sort();
+  for(const n of [1,5,10,20]){
+    assert.deepEqual(ids(f.select(days.slice(-n),f.all)),ids(r.windowRows(feed,n)));
+  }
+  assert.throws(()=>f.verify({...feed,signals:[...feed.signals,{date:feed.date,code:'605999'}]}),/不一致/);
+});
+test('Selections require every enabled condition on a single day, with no implicit divergence gate',()=>{
+  const days=[[{code:'600001',date:'a',mask:1}],[{code:'600001',date:'b',mask:2},{code:'600002',date:'b',mask:3}]];
+  const matches=mask=>r.filter.select(days,mask).map(t=>t.code+t.date);
+  assert.deepEqual(matches(3),['600002b']);
+  assert.deepEqual(matches(2),['600001b','600002b']);
+  assert.deepEqual(matches(0),['600001b','600002b','600001a']);
+});
+test('V4.1 closing update keeps historical masks, including absences and zero conditions',()=>{
+  const filters=values=>({version:1,rows:[['600001','A',values]]});
+  const prior={dates:['a','b','c'],date:'c',filters:filters('000300000001')};
+  const feed={dates:['b','c','d'],date:'d',filters:filters('000200020004'),board:1,signals:[]};
+  r.filter.retain(feed,prior);
+  assert.deepEqual(feed.filters,filters('000000010004'));
+});

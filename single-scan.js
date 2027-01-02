@@ -93,6 +93,18 @@ function createSingleScan(sources,progress) {
           if(singleRules.main(code) && (days.some(t=>t.technical) || days.at(-1)?.waiting || knownSeeds.has(code))) {
             await enrich(q,bars,days,signal);
           }
+          // Custom filters also need turnover and positive turnover value for the
+          // stocks that do not need the additional history request for V4.1.
+          if(singleRules.main(code)) {
+            const latest=bars.at(-1);
+            const byDate=new Map(bars.map((b,i)=>[b.d,i]));
+            for(const r of days) if(r.adv==null){
+              const i=byDate.get(r.date);
+              r.adv=bars.slice(i-19,i+1).reduce((sum,b)=>sum+b.v*b.c*100,0)/20;
+              r.turn=Number.isFinite(q.turnover)?q.turnover*bars[i].v/latest.v:NaN;
+              r.estimated=true;
+            }
+          }
           signal.throwIfAborted();
           cache.set(code,days);
         } catch(e) {
