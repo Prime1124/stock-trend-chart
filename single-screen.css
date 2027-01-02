@@ -137,3 +137,13 @@
  #v41List .v61-info{display:block}
  #v41List .v61-title,#v41List .v61-row details summary{font-size:.8rem}
 }
+#scRecent .v61-picker{display:flex;flex-direction:column;align-self:stretch;min-width:0;border:1px solid var(--dash-edge);background:#111e2e;border-radius:8px;color:#bfd1e7}
+#scRecent .v61-picker.active{border-color:#5aab9f;background:#163239;color:#8ae4d7}
+#scRecent .v61-picker [data-v61]{flex:1;background:transparent;border:0;padding:7px 12px 0;color:inherit}
+#scRecent #v41Exact{font-size:.8rem;width:100%;color:inherit;cursor:pointer;background-color:transparent;border:0;padding:2px 26px 7px 12px;font-weight:500}
+#scRecent #v41Exact:hover{background-color:#ffffff09}
+#scRecent #v41Exact option{background:#111e2e;color:#ecf4ff}
+@media(max-width:680px){
+ #scRecent .v61-picker [data-v61]{padding:8px 8px 0}
+ #scRecent #v41Exact{padding:2px 19px 8px 8px;background-position:right 11px center,right 6px center;font-size:.77rem}
+}

@@ -195,8 +195,18 @@ const singleRules = (() => {
     }));
     return {dates,series};
   }
+  const levels61=[5,4,3];
   function versions61(count,distance){
-    return (count===5?'A':'')+(distance<=2?'B':'')+(distance<=0?'C':'');
+    return (levels61.includes(count)?'A':'')+(distance<=2?'B':'')+(distance<=0?'C':'');
+  }
+  // A has a separate first entry per exact count. Restrict only A when
+  // presenting a level, preserving any B/C tags from the same session.
+  function forCount61(hits,level=5){
+    return hits.flatMap(row=>{
+      if(!row.tags.includes('A') || 6-row.missing.length===level)return [row];
+      const tags=row.tags.replace('A','');
+      return tags?[{...row,tags}]:[];
+    });
   }
   // Preserve each version's first qualifying date even when a different version
   // selects the same setup later. Evaluate the warm-up days before trimming.
@@ -204,7 +214,7 @@ const singleRules = (() => {
     const display=dates.slice(-20),hits=[],seen=new Set();
     function add(row){
       const tags=Array.from(row.tags).filter(t=>{
-        const key=row.code+'|'+row.setup+'|'+t;
+        const key=row.code+'|'+row.setup+'|'+t+(t==='A'?6-row.missing.length:'');
         if(seen.has(key))return false;
         seen.add(key);
         return true;
@@ -236,7 +246,7 @@ const singleRules = (() => {
     }
     feed.v61.latest=latest;
   }
-  const v61={flowerPrice,maChart,versions:versions61,select:select61,attachCharts};
+  const v61={levels:levels61,forCount:forCount61,flowerPrice,maChart,versions:versions61,select:select61,attachCharts};
 
   function observe(bars,code,name,industry,start,onMacd) {
     const close=bars.map(b=>b.c), tp=bars.map(b=>(b.h+b.l+b.c)/3);
@@ -433,7 +443,7 @@ const singleRules = (() => {
     const warnings=dates.slice(-5).map(date=>({date,rows:sessions.get(date).filter(r=>r.early)
       .map(({early,code,name,c,hot,rsrank})=>({...early,code,name,c,hot,rsrank}))}));
     const v41={filters:packFilters(dates.slice(-20),sessions),warnings,date:dates[last],dates:dates.slice(-20),signals,watch,board:today.board,groups:today.groups};
-    v41.v61={hits:select61(dates,sessions,prior)};
+    v41.v61={levels:levels61,hits:select61(dates,sessions,prior?.v61?.levels?prior:null)};
     attachCharts(v41,universe);
     return {...today,v41,date:dates[last],trend:t,restarts,seedCount:seeds.size};
   }

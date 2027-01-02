@@ -217,12 +217,12 @@ test('V6.1 selects each version independently and keeps earlier published dates'
   const sessions=new Map(dates.map((date,i)=>[date,[{...row,date,c:10,bits:0xfc01,
     candidate:{trigger:[9.9,10.4,10.2,10,9.8,9.9][i],setup:i===5?'06':'01',missing:i===2?[0,1]:[1],left:9-i},
     hot:i===0?.6:.2}]]));
-  const f=prior=>r.v61.select(dates,sessions,prior).map(t=>t.date+t.tags);
+  const f=prior=>r.v61.forCount(r.v61.select(dates,sessions,prior)).map(t=>t.date+t.tags);
   assert.deepEqual(f(),['06ABC','04C','03B','02A']);
   const hits=r.v61.select(dates.slice(0,3),sessions);
   sessions.get('02')[0].candidate.trigger=9.8;
   assert.deepEqual(f({date:'03',v61:{hits}}),['06ABC','04C','03B','02A']);
-  assert.equal(r.v61.versions(4,0),'BC');
+  assert.equal(r.v61.versions(4,0),'ABC');
   assert.equal(r.v61.versions(5,2.001),'A');
 });
 test('MA trends end at the requested close and retain missing history',()=>{
@@ -243,8 +243,23 @@ test('V6.1 snapshots have dated MA histories, signed distances and unique first 
     assert.ok(x.left>0 && x.left<=10);
     for(const tag of x.tags){
       assert.ok(r.v61.versions(6-x.missing.length,x.distance).includes(tag));
-      const id=x.code+x.setup+tag;
+      const id=x.code+x.setup+tag+(tag==='A'?x.missing.length:'');
       assert.ok(!seen.has(id));seen.add(id);
     }
   }
+});
+test('V6.1-A captures first exact 3, 4 and 5 per setup, with independent B/C across updates',()=>{
+  const dates=['01','02','03','04','05','06','07'];
+  const sessions=new Map(dates.map((date,i)=>[date,[{...row,date,c:10,bits:0xfc01,
+    candidate:{trigger:[10.4,10.3,10.1,10,9.8,10.3,10.4][i],setup:i===6?'07':'01',
+      missing:Array(6-[3,3,4,4,5,3,3][i]).fill(0),left:9-i}}]]));
+  const prior={date:'03',dates:dates.slice(0,3),v61:{hits:r.v61.select(dates.slice(0,3),sessions)}};
+  const all=r.v61.select(dates,sessions);
+  assert.deepEqual(all,r.v61.select(dates,sessions,prior));
+  const entries=n=>r.v61.forCount(all,n).map(x=>x.date+x.tags);
+  assert.deepEqual(entries(3),['07A','04C','03B','01A']);
+  assert.deepEqual(entries(4),['04C','03AB']);
+  assert.deepEqual(entries(5),['05A','04C','03B']);
+  assert.deepEqual(entries(),entries(5));
+  assert.equal(r.v61.versions(2,3),'');
 });
